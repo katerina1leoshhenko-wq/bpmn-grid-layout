@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+
+.venv/
+venv/
+env/
+
+.spyproject/
+.idea/
+.vscode/
+
+.DS_Store
+Thumbs.db
+
+run_*_output.txt
+*-smoke-output.bpmn

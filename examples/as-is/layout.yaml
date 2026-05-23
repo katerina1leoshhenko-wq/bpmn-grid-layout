@@ -1,0 +1,476 @@
+# Grid layout draft for GOST-58442 Annex B main interaction.
+# This file is intentionally declarative: lane + column + slot, not manual x/y.
+# Apply with:
+#   python bpmn_grid_layout.py "GOST-58442-AnnexB-v10-main-interaction-with-data-clean (edit).bpmn" annexB_main_grid_layout_v0.yaml out.bpmn
+
+diagram:
+  id: BPMNDiagram_Main
+  plane_bpmn_element: Collaboration_Main
+  clear_plane: true
+
+grid:
+  origin_x: 170
+  origin_y: 160
+  cell_width: 230
+  lane_height: 430
+  pool_height: 430
+  default_slot: main
+  edge_stub: 38
+  loop_offset: 85
+  pool_padding_left: 125
+  pool_padding_right: 145
+  message_stub: 34
+  message_channel_gap: 42
+
+# slot.y is measured from the top boundary of the participant lane.
+slots:
+  data_top: { y: 55 }
+  main:     { y: 165 }
+  aux:      { y: 285 }
+  data_low: { y: 370 }
+
+lanes:
+  contractor: { index: 0, title: "Подрядчик" }
+  customer:   { index: 1, title: "Заказчик" }
+  engineer:   { index: 2, title: "Инженерная организация" }
+
+# Pools are calculated after node placement, but from a shared grid frame.
+# All pools therefore receive one common left boundary and one common width.
+pools:
+  Participant_Contractor: { lane: contractor }
+  Participant_Customer:   { lane: customer }
+  Participant_IO:         { lane: engineer }
+
+defaults:
+  task_width: 160
+  task_height: 82
+  gateway_size: 56
+  event_size: 36
+  data_object_width: 50
+  data_object_height: 62
+  data_store_width: 58
+  data_store_height: 56
+
+nodes:
+  # Contractor lane
+  start_C:                  { type: startEvent, lane: contractor, col: 0, slot: main }
+  task_C_Prepare:           { type: userTask, lane: contractor, col: 1, slot: main }
+  sp_IncomingControl_C:     { type: subProcess, lane: contractor, col: 2, slot: main, width: 170, height: 86, is_expanded: false }
+  gw_C_Defects:             { type: exclusiveGateway, lane: contractor, col: 3, slot: main }
+  task_C_Rework:            { type: userTask, lane: contractor, col: 3, slot: aux, width: 170, height: 82 }
+  gw_C_SendSplit:           { type: parallelGateway, lane: contractor, col: 4, slot: main }
+  task_C_SendToCustomer:    { type: sendTask, lane: contractor, col: 5, slot: main }
+  task_C_SendToIO:          { type: sendTask, lane: contractor, col: 5, slot: aux }
+  gw_C_AwaitResponse:       { type: exclusiveGateway, lane: contractor, col: 6, slot: main }
+  task_C_ReceiveComments:   { type: receiveTask, lane: contractor, col: 7, slot: main }
+  task_C_FixComments:       { type: userTask, lane: contractor, col: 8, slot: main, width: 180, height: 92 }
+  task_C_ReceiveApproval:   { type: receiveTask, lane: contractor, col: 10, slot: main }
+  end_C:                    { type: endEvent, lane: contractor, col: 11, slot: main }
+  task_C_ReceiveIOComments: { type: receiveTask, lane: contractor, col: 7, slot: aux, width: 175, height: 82 }
+  end_C_IOCopy:             { type: endEvent, lane: contractor, col: 8, slot: aux }
+
+  DOR_C_DO01:  { type: dataObjectReference, lane: contractor, col: 1, slot: data_top, dx: -80 }
+  DOR_C_DO02:  { type: dataObjectReference, lane: contractor, col: 1, slot: data_top }
+  DOR_C_DO03:  { type: dataObjectReference, lane: contractor, col: 1, slot: data_top, dx: 80 }
+  DSR_C_DO04:  { type: dataStoreReference, lane: contractor, col: 2, slot: data_top, dx: -60 }
+  DOR_C_DO05:  { type: dataObjectReference, lane: contractor, col: 1, slot: data_low, dx: -60 }
+  DOR_C_DO10:  { type: dataObjectReference, lane: contractor, col: 2, slot: data_low }
+  DOR_C_DO07A: { type: dataObjectReference, lane: contractor, col: 3, slot: data_low, dx: 110 }
+  DOR_C_DO06:  { type: dataObjectReference, lane: contractor, col: 7, slot: data_low, dx: -75 }
+  DOR_C_DO07B: { type: dataObjectReference, lane: contractor, col: 8, slot: data_low }
+  DOR_C_DO11:  { type: dataObjectReference, lane: contractor, col: 7, slot: data_low, dx: 90 }
+  DOR_C_DO08:  { type: dataObjectReference, lane: contractor, col: 10, slot: data_low, dx: -45 }
+  DOR_C_DO09:  { type: dataObjectReference, lane: contractor, col: 10, slot: data_low, dx: 45 }
+
+  # Customer lane
+  task_K_Receive:           { type: receiveTask, lane: customer, col: 5, slot: main }
+  sp_IncomingControl_K:     { type: subProcess, lane: customer, col: 6, slot: main, width: 170, height: 86, is_expanded: false }
+  task_K_ReceiveIOComments: { type: receiveTask, lane: customer, col: 6, slot: aux, width: 175, height: 82 }
+  gw_K_Defects:             { type: exclusiveGateway, lane: customer, col: 7, slot: main }
+  task_K_SendComments:      { type: sendTask, lane: customer, col: 8, slot: main, width: 170, height: 82 }
+  task_K_WaitResubmit:      { type: receiveTask, lane: customer, col: 9, slot: main }
+  task_K_Approve:           { type: userTask, lane: customer, col: 8, slot: aux, width: 165, height: 82 }
+  task_K_SendApproval:      { type: sendTask, lane: customer, col: 9, slot: aux, width: 175, height: 82 }
+  end_K:                    { type: endEvent, lane: customer, col: 10, slot: aux }
+
+  DOR_K_DO05: { type: dataObjectReference, lane: customer, col: 5, slot: data_low }
+  DOR_K_DO10: { type: dataObjectReference, lane: customer, col: 6, slot: data_top }
+  DOR_K_DO11: { type: dataObjectReference, lane: customer, col: 6, slot: data_low, dx: 100 }
+  DOR_K_DO06: { type: dataObjectReference, lane: customer, col: 8, slot: data_top }
+  DOR_K_DO07: { type: dataObjectReference, lane: customer, col: 9, slot: data_top }
+  DOR_K_DO08: { type: dataObjectReference, lane: customer, col: 9, slot: data_low, dx: -95 }
+  DOR_K_DO09: { type: dataObjectReference, lane: customer, col: 9, slot: data_low, dx: 95 }
+
+  # Engineer lane
+  task_IO_Receive:       { type: receiveTask, lane: engineer, col: 5, slot: main }
+  sp_IncomingControl_IO: { type: serviceTask, lane: engineer, col: 6, slot: main, width: 170, height: 86 }
+  task_IO_SendComments:  { type: sendTask, lane: engineer, col: 7, slot: main, width: 180, height: 86 }
+  end_IO:                { type: endEvent, lane: engineer, col: 8, slot: main }
+
+  DOR_IO_DO05: { type: dataObjectReference, lane: engineer, col: 5, slot: data_low }
+  DOR_IO_DO10: { type: dataObjectReference, lane: engineer, col: 6, slot: data_low, dx: -50 }
+  DOR_IO_DO11: { type: dataObjectReference, lane: engineer, col: 7, slot: data_low }
+
+# Routing is a second, finer grid for edges. It does not create extra BPMN elements;
+# it only controls BPMN-DI waypoints. Macrogrid places nodes, microgrid routes flows.
+routing:
+  subgrid_ratio: 2
+  edge_gap: 14
+  port_gap: 10
+  default_port_index_gap: 10
+
+  defaults:
+    sequenceFlow:
+      route: orthogonal_channel
+      source_port: E0
+      target_port: W0
+      channel_class: control
+
+    messageFlow:
+      route: message_channel
+      source_port: S0
+      target_port: N0
+      channel_class: message
+
+    dataAssociation:
+      route: data_local
+      channel_class: data
+
+# Channels are virtual traffic lanes for flows. The Python layout engine will convert
+# them to ordinary di:waypoint elements in BPMN-DI. They are not BPMN semantics.
+channels:
+  # Contractor control-flow channels
+  c_main:
+    class: control
+    axis: y
+    lane: contractor
+    slot: main
+    offset: 0
+
+  c_aux:
+    class: control
+    axis: y
+    lane: contractor
+    slot: aux
+    offset: 0
+
+  c_exception:
+    class: control
+    axis: y
+    lane: contractor
+    slot: aux
+    offset: -40
+
+  c_rework_loop:
+    class: loop
+    axis: y
+    lane: contractor
+    slot: aux
+    offset: 72
+
+  c_repeat_loop:
+    class: loop
+    axis: y
+    lane: contractor
+    slot: data_top
+    offset: -38
+
+  c_approval_upper:
+    class: control
+    axis: y
+    lane: contractor
+    slot: main
+    offset: -42
+
+  # Customer control-flow channels
+  k_main:
+    class: control
+    axis: y
+    lane: customer
+    slot: main
+    offset: 0
+
+  k_aux:
+    class: control
+    axis: y
+    lane: customer
+    slot: aux
+    offset: 0
+
+  k_approve_down:
+    class: control
+    axis: y
+    lane: customer
+    slot: aux
+    offset: -42
+
+  k_resubmit_loop:
+    class: loop
+    axis: y
+    lane: customer
+    slot: data_low
+    offset: 54
+
+  # Engineer control-flow channel
+  io_main:
+    class: control
+    axis: y
+    lane: engineer
+    slot: main
+    offset: 0
+
+  # Message-flow channels. `col` and `dx` place vertical corridors between or beside
+  # macrogrid columns. Several flows in one channel are separated by routing.edge_gap.
+  msg_CK_01:
+    class: message
+    axis: x
+    col: 5
+    dx: 96
+    between: [contractor, customer]
+
+  msg_CIO_02:
+    class: message
+    axis: x
+    col: 5
+    dx: 118
+    between: [contractor, engineer]
+
+  msg_KC_03:
+    class: message
+    axis: x
+    col: 8
+    dx: 110
+    between: [customer, contractor]
+
+  msg_KC_04:
+    class: message
+    axis: x
+    col: 10
+    dx: 112
+    between: [customer, contractor]
+
+  msg_IOK_05:
+    class: message
+    axis: x
+    col: 7
+    dx: 96
+    between: [engineer, customer]
+
+  msg_IOC_06:
+    class: message
+    axis: x
+    col: 7
+    dx: 128
+    between: [engineer, contractor]
+
+# Data objects currently remain explicit BPMN nodes. Later they can be generated from
+# anchor-based declarations, for example: anchor task + above/below + local index.
+data_placement_notes:
+  strategy: local_satellites
+  rule: "Data objects should be placed around the task/subprocess that creates or uses them, not in full macrogrid cells."
+  preferred_positions: [above_left, above_center, above_right, below_left, below_center, below_right]
+
+edges:
+  # Contractor sequence flows.
+  # Normal flow: left -> right. Branches and loops use separate ports/channels.
+  sf_C_start_prepare:
+    route: horizontal
+    source_port: E0
+    target_port: W0
+
+
+  sf_C_prepare_control:
+    route: horizontal
+    source_port: E0
+    target_port: W0
+
+
+  sf_C_control_gateway:
+    route: horizontal
+    source_port: E0
+    target_port: W0
+
+
+  sf_C_def_no:
+    route: horizontal
+    source_port: E0
+    target_port: W0
+
+
+  sf_C_def_yes:
+    route: branch_down
+    source_port: S0
+    target_port: W0
+    channel: c_exception
+
+  sf_C_rework_loop:
+    route: loop_channel
+    source_port: W0
+    target_port: S0
+    channel: c_rework_loop
+
+  sf_C_to_customer:
+    route: horizontal
+    source_port: E0
+    target_port: W0
+
+
+  sf_C_to_io:
+    route: branch_down
+    source_port: S0
+    target_port: N0
+    channel: c_aux
+
+  sf_C_after_send_customer:
+    route: horizontal
+    source_port: E0
+    target_port: W0
+
+
+  sf_C_after_send_io:
+    route: horizontal
+    source_port: E0
+    target_port: W0
+
+
+  sf_C_wait_comments:
+    route: horizontal
+    source_port: E0
+    target_port: W0
+
+
+  sf_C_comments_fix:
+    route: horizontal
+    source_port: E0
+    target_port: W0
+
+
+  sf_C_repeat_send:
+    route: loop_channel
+    source_port: N0
+    target_port: N0
+    channel: c_repeat_loop
+
+  sf_C_wait_approval:
+    route: orthogonal_channel
+    source_port: E+1
+    target_port: W0
+    channel: c_approval_upper
+
+  sf_C_End:
+    route: horizontal
+    source_port: E0
+    target_port: W0
+
+
+  sf_C_IOCopy_End:
+    route: horizontal
+    source_port: E0
+    target_port: W0
+
+
+  # Customer sequence flows
+  sf_K_receive_control:
+    route: horizontal
+    source_port: E0
+    target_port: W0
+
+
+  sf_K_control_gateway:
+    route: horizontal
+    source_port: E0
+    target_port: W0
+
+
+  sf_K_Yes:
+    route: horizontal
+    source_port: E0
+    target_port: W0
+
+
+  sf_K_WaitFix:
+    route: horizontal
+    source_port: E0
+    target_port: W0
+
+
+  sf_K_Resubmit:
+    route: loop_channel
+    source_port: S0
+    target_port: S0
+    channel: k_resubmit_loop
+
+  sf_K_No:
+    route: branch_down
+    source_port: S0
+    target_port: N0
+    channel: k_approve_down
+
+  sf_K_SendApproval:
+    route: horizontal
+    source_port: E0
+    target_port: W0
+
+
+  sf_K_End:
+    route: horizontal
+    source_port: E0
+    target_port: W0
+
+
+  # Engineer sequence flows
+  sf_IO_receive_control:
+    route: horizontal
+    source_port: E0
+    target_port: W0
+
+
+  sf_IO_control_send:
+    route: horizontal
+    source_port: E0
+    target_port: W0
+
+
+  sf_IO_End:
+    route: horizontal
+    source_port: E0
+    target_port: W0
+
+
+  # Message flows use virtual vertical channels. The routing engine will separate
+  # flows in the same channel using routing.edge_gap.
+  mf_01:
+    route: message_channel
+    source_port: S0
+    target_port: N0
+    channel: msg_CK_01
+
+  mf_02:
+    route: message_channel
+    source_port: S0
+    target_port: N0
+    channel: msg_CIO_02
+
+  mf_03:
+    route: message_channel
+    source_port: N0
+    target_port: S0
+    channel: msg_KC_03
+
+  mf_04:
+    route: message_channel
+    source_port: N0
+    target_port: S0
+    channel: msg_KC_04
+
+  mf_05:
+    route: message_channel
+    source_port: N0
+    target_port: S0
+    channel: msg_IOK_05
+
+  mf_06:
+    route: message_channel
+    source_port: N0
+    target_port: S0
+    channel: msg_IOC_06

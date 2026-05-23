@@ -1,0 +1,257 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:ns1="http://storm.bpmn2.ru/ns" id="Definitions_GOST_58442_AnnexB_v10" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="3.0.0-dev">
+  <bpmn:message id="msg_mf_01" name="mf_01 — WD package for approval" />
+  <bpmn:message id="msg_mf_02" name="mf_02 — WD package for EO incoming control" />
+  <bpmn:message id="msg_mf_03" name="mf_03 — List of comments (Form B.4)" />
+  <bpmn:message id="msg_mf_04" name="mf_04 — WD approval notification" />
+  <bpmn:message id="msg_mf_05" name="mf_05 — EO recommendations to the Customer" />
+  <bpmn:message id="msg_mf_06" name="mf_06 — Copy of EO recommendations to the Contractor" />
+  <bpmn:collaboration id="Collaboration_Main">
+    <bpmn:participant id="Participant_Contractor" name="Contractor&#10;(construction control service)" processRef="Process_Contractor" />
+    <bpmn:participant id="Participant_Customer" name="Customer&#10;(construction control service)" processRef="Process_Customer" />
+    <bpmn:participant id="Participant_IO" name="Engineering Organization&#10;(construction control service)" processRef="Process_IO" />
+    <bpmn:messageFlow id="mf_01" name="WD package" sourceRef="task_C_SendToCustomer" targetRef="task_K_Receive" messageRef="msg_mf_01" ns1:LabelWidth="65" ns1:LabelHeight="24" />
+    <bpmn:messageFlow id="mf_02" name="WD package for EO" sourceRef="task_C_SendToIO" targetRef="task_IO_Receive" messageRef="msg_mf_02" />
+    <bpmn:messageFlow id="mf_03" name="List of comments" sourceRef="task_K_SendComments" targetRef="task_C_ReceiveComments" messageRef="msg_mf_03" />
+    <bpmn:messageFlow id="mf_04" name="Approval notification" sourceRef="task_K_SendApproval" targetRef="task_C_ReceiveApproval" messageRef="msg_mf_04" />
+    <bpmn:messageFlow id="mf_05" sourceRef="task_IO_SendComments" targetRef="task_K_ReceiveIOComments" messageRef="msg_mf_05" />
+    <bpmn:messageFlow id="mf_06" sourceRef="task_IO_SendComments" targetRef="task_C_ReceiveIOComments" messageRef="msg_mf_06" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_Contractor" isExecutable="false">
+    <bpmn:startEvent id="start_C" name="Start working with WD">
+      <bpmn:outgoing>sf_C_start_prepare</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="task_C_Prepare" name="Prepare WD package&#10;or part of it">
+      <bpmn:incoming>sf_C_start_prepare</bpmn:incoming>
+      <bpmn:outgoing>sf_C_prepare_control</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sendTask id="task_C_SendToCustomer" name="Send WD&#10;to Customer&#10;mf_01">
+      <bpmn:incoming>sf_C_to_customer</bpmn:incoming>
+      <bpmn:outgoing>sf_C_after_send_customer</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:exclusiveGateway id="gw_C_AwaitResponse" name="Customer&#10;response">
+      <bpmn:incoming>sf_C_after_send_customer</bpmn:incoming>
+      <bpmn:outgoing>sf_C_wait_comments</bpmn:outgoing>
+      <bpmn:outgoing>sf_C_wait_approval</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="sf_C_start_prepare" sourceRef="start_C" targetRef="task_C_Prepare" />
+    <bpmn:sequenceFlow id="sf_C_prepare_control" sourceRef="task_C_Prepare" targetRef="sp_IncomingControl_C" />
+    <bpmn:sequenceFlow id="sf_C_control_gateway" sourceRef="sp_IncomingControl_C" targetRef="gw_C_Defects" />
+    <bpmn:sequenceFlow id="sf_C_def_yes" name="Yes" sourceRef="gw_C_Defects" targetRef="task_C_Rework" ns1:LabelWidth="44" ns1:LabelHeight="14" />
+    <bpmn:sequenceFlow id="sf_C_rework_loop" sourceRef="task_C_Rework" targetRef="sp_IncomingControl_C" />
+    <bpmn:sequenceFlow id="sf_C_def_no" name="No" sourceRef="gw_C_Defects" targetRef="gw_C_SendSplit" ns1:LabelWidth="30" ns1:LabelHeight="14" />
+    <bpmn:sequenceFlow id="sf_C_to_customer" sourceRef="gw_C_SendSplit" targetRef="task_C_SendToCustomer" />
+    <bpmn:sequenceFlow id="sf_C_to_io" sourceRef="gw_C_SendSplit" targetRef="task_C_SendToIO" />
+    <bpmn:sequenceFlow id="sf_C_after_send_customer" sourceRef="task_C_SendToCustomer" targetRef="gw_C_AwaitResponse" />
+    <bpmn:sequenceFlow id="sf_C_after_send_io" sourceRef="task_C_SendToIO" targetRef="task_C_ReceiveIOComments" />
+    <bpmn:sequenceFlow id="sf_C_wait_comments" name="Comments" sourceRef="gw_C_AwaitResponse" targetRef="task_C_ReceiveComments" />
+    <bpmn:sequenceFlow id="sf_C_comments_fix" sourceRef="task_C_ReceiveComments" targetRef="task_C_FixComments" />
+    <bpmn:sequenceFlow id="sf_C_repeat_send" sourceRef="task_C_FixComments" targetRef="gw_C_SendSplit" />
+    <bpmn:sequenceFlow id="sf_C_wait_approval" name="Approval" sourceRef="gw_C_AwaitResponse" targetRef="task_C_ReceiveApproval" />
+    <bpmn:sequenceFlow id="sf_C_End" sourceRef="task_C_ReceiveApproval" targetRef="end_C" />
+    <bpmn:sequenceFlow id="sf_C_IOCopy_End" sourceRef="task_C_ReceiveIOComments" targetRef="end_C_IOCopy" />
+    <bpmn:dataObjectReference id="DOR_C_DO01" name="DO-01 — DD" dataObjectRef="DO_C_DO01" />
+    <bpmn:dataObject id="DO_C_DO01" name="DO-01 — DD" />
+    <bpmn:dataObjectReference id="DOR_C_DO02" name="DO-02 — List of DD" dataObjectRef="DO_C_DO02" />
+    <bpmn:dataObject id="DO_C_DO02" name="DO-02 — List of DD" />
+    <bpmn:dataObjectReference id="DOR_C_DO03" name="DO-03 — WD release schedule" dataObjectRef="DO_C_DO03" />
+    <bpmn:dataObject id="DO_C_DO03" name="DO-03 — WD release schedule" />
+    <bpmn:dataStoreReference id="DSR_C_DO04" name="DO-04 — Contract" />
+    <bpmn:subProcess id="sp_IncomingControl_C" name="Incoming control&#10;of WD&#10;(B.2)">
+      <bpmn:incoming>sf_C_prepare_control</bpmn:incoming>
+      <bpmn:incoming>sf_C_rework_loop</bpmn:incoming>
+      <bpmn:outgoing>sf_C_control_gateway</bpmn:outgoing>
+      <bpmn:dataOutputAssociation id="DataOutputAssociation_0ftzu9m">
+        <bpmn:targetRef>DOR_C_DO10</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:subProcess>
+    <bpmn:exclusiveGateway id="gw_C_Defects" name="Violations&#10;identified?">
+      <bpmn:incoming>sf_C_control_gateway</bpmn:incoming>
+      <bpmn:outgoing>sf_C_def_yes</bpmn:outgoing>
+      <bpmn:outgoing>sf_C_def_no</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="task_C_Rework" name="Revise WD&#10;(address violations)">
+      <bpmn:incoming>sf_C_def_yes</bpmn:incoming>
+      <bpmn:outgoing>sf_C_rework_loop</bpmn:outgoing>
+      <bpmn:dataOutputAssociation id="DataOutputAssociation_1bjecex">
+        <bpmn:targetRef>DOR_C_DO07A</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:userTask>
+    <bpmn:receiveTask id="task_C_ReceiveComments" name="Receive comments&#10;from Customer&#10;mf_03">
+      <bpmn:incoming>sf_C_wait_comments</bpmn:incoming>
+      <bpmn:outgoing>sf_C_comments_fix</bpmn:outgoing>
+      <bpmn:dataOutputAssociation id="DataOutputAssociation_06ube8p">
+        <bpmn:targetRef>DOR_C_DO06</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:receiveTask>
+    <bpmn:userTask id="task_C_FixComments" name="Address comments&#10;and perform repeated&#10;incoming control">
+      <bpmn:incoming>sf_C_comments_fix</bpmn:incoming>
+      <bpmn:outgoing>sf_C_repeat_send</bpmn:outgoing>
+      <bpmn:property id="Property_17vrign" name="__targetRef_placeholder" />
+      <bpmn:dataInputAssociation id="DataInputAssociation_0t0tp92">
+        <bpmn:sourceRef>DOR_C_DO06</bpmn:sourceRef>
+        <bpmn:targetRef>Property_17vrign</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+    </bpmn:userTask>
+    <bpmn:receiveTask id="task_C_ReceiveApproval" name="Receive WD&#10;approval notification&#10;mf_04">
+      <bpmn:incoming>sf_C_wait_approval</bpmn:incoming>
+      <bpmn:outgoing>sf_C_End</bpmn:outgoing>
+      <bpmn:dataOutputAssociation id="DataOutputAssociation_1tz3hd5">
+        <bpmn:targetRef>DOR_C_DO08</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+      <bpmn:dataOutputAssociation id="DataOutputAssociation_1nef7rc">
+        <bpmn:targetRef>DOR_C_DO09</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:receiveTask>
+    <bpmn:endEvent id="end_C" name="WD approved&#10;for construction works">
+      <bpmn:incoming>sf_C_End</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:receiveTask id="task_C_ReceiveIOComments" name="Receive copy of&#10;EO recommendations&#10;mf_06">
+      <bpmn:incoming>sf_C_after_send_io</bpmn:incoming>
+      <bpmn:outgoing>sf_C_IOCopy_End</bpmn:outgoing>
+    </bpmn:receiveTask>
+    <bpmn:sendTask id="task_C_SendToIO" name="Send WD&#10;to EO&#10;mf_02">
+      <bpmn:incoming>sf_C_to_io</bpmn:incoming>
+      <bpmn:outgoing>sf_C_after_send_io</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:parallelGateway id="gw_C_SendSplit" name="Send&#10;in parallel">
+      <bpmn:incoming>sf_C_def_no</bpmn:incoming>
+      <bpmn:incoming>sf_C_repeat_send</bpmn:incoming>
+      <bpmn:outgoing>sf_C_to_customer</bpmn:outgoing>
+      <bpmn:outgoing>sf_C_to_io</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:endEvent id="end_C_IOCopy" name="Copy of EO recommendations&#10;received">
+      <bpmn:incoming>sf_C_IOCopy_End</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:dataObjectReference id="DOR_C_DO10" name="DO-10 — Incoming control protocol" dataObjectRef="DO_C_DO10" />
+    <bpmn:dataObject id="DO_C_DO10" name="DO-10 — Incoming control protocol" />
+    <bpmn:dataObjectReference id="DOR_C_DO05" name="DO-05 — WD package" dataObjectRef="DO_C_DO05" />
+    <bpmn:dataObject id="DO_C_DO05" name="DO-05 — WD package" />
+    <bpmn:dataObjectReference id="DOR_C_DO07A" name="DO-07 — Corrected WD" dataObjectRef="DO_C_DO07A" />
+    <bpmn:dataObject id="DO_C_DO07A" name="DO-07 — Corrected WD" />
+    <bpmn:dataObjectReference id="DOR_C_DO06" name="DO-06 — List of comments" dataObjectRef="DO_C_DO06" />
+    <bpmn:dataObject id="DO_C_DO06" name="DO-06 — List of comments" />
+    <bpmn:dataObjectReference id="DOR_C_DO11" name="DO-11 — EO recommendations" dataObjectRef="DO_C_DO11" />
+    <bpmn:dataObject id="DO_C_DO11" name="DO-11 — EO recommendations" />
+    <bpmn:dataObjectReference id="DOR_C_DO07B" name="DO-07 — Corrected WD" dataObjectRef="DO_C_DO07B" />
+    <bpmn:dataObject id="DO_C_DO07B" name="DO-07 — Corrected WD" />
+    <bpmn:dataObjectReference id="DOR_C_DO08" name="DO-08 — Stamped WD" dataObjectRef="DO_C_DO08" />
+    <bpmn:dataObject id="DO_C_DO08" name="DO-08 — Stamped WD" />
+    <bpmn:dataObjectReference id="DOR_C_DO09" name="DO-09 — Notification" dataObjectRef="DO_C_DO09" />
+    <bpmn:dataObject id="DO_C_DO09" name="DO-09 — Notification" />
+    <bpmn:association id="assoc_C_prep_DO05" sourceRef="task_C_Prepare" targetRef="DOR_C_DO05" />
+    <bpmn:association id="assoc_C_fix_DO07" sourceRef="task_C_FixComments" targetRef="DOR_C_DO07B" />
+    <bpmn:association id="assoc_C_recvIO_DO11" sourceRef="task_C_ReceiveIOComments" targetRef="DOR_C_DO11" />
+  </bpmn:process>
+  <bpmn:process id="Process_Customer" isExecutable="false">
+    <bpmn:sequenceFlow id="sf_K_receive_control" sourceRef="task_K_Receive" targetRef="sp_IncomingControl_K" />
+    <bpmn:sequenceFlow id="sf_K_control_gateway" sourceRef="sp_IncomingControl_K" targetRef="gw_K_Defects" />
+    <bpmn:sequenceFlow id="sf_K_Yes" name="Yes" sourceRef="gw_K_Defects" targetRef="task_K_SendComments" ns1:LabelWidth="30" ns1:LabelHeight="14" />
+    <bpmn:sequenceFlow id="sf_K_WaitFix" sourceRef="task_K_SendComments" targetRef="task_K_WaitResubmit" />
+    <bpmn:sequenceFlow id="sf_K_Resubmit" sourceRef="task_K_WaitResubmit" targetRef="sp_IncomingControl_K" />
+    <bpmn:sequenceFlow id="sf_K_No" name="No" sourceRef="gw_K_Defects" targetRef="task_K_Approve" ns1:LabelWidth="30" ns1:LabelHeight="14" />
+    <bpmn:sequenceFlow id="sf_K_SendApproval" sourceRef="task_K_Approve" targetRef="task_K_SendApproval" />
+    <bpmn:sequenceFlow id="sf_K_End" sourceRef="task_K_SendApproval" targetRef="end_K" />
+    <bpmn:endEvent id="end_K" name="WD approved,&#10;notification sent">
+      <bpmn:incoming>sf_K_End</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sendTask id="task_K_SendApproval" name="Send WD approval&#10;notification&#10;mf_04">
+      <bpmn:incoming>sf_K_SendApproval</bpmn:incoming>
+      <bpmn:outgoing>sf_K_End</bpmn:outgoing>
+      <bpmn:dataOutputAssociation id="DataOutputAssociation_0fi6s5u">
+        <bpmn:targetRef>DOR_K_DO09</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:sendTask>
+    <bpmn:receiveTask id="task_K_WaitResubmit" name="Wait for&#10;corrected WD">
+      <bpmn:incoming>sf_K_WaitFix</bpmn:incoming>
+      <bpmn:outgoing>sf_K_Resubmit</bpmn:outgoing>
+    </bpmn:receiveTask>
+    <bpmn:dataObjectReference id="DOR_K_DO09" name="DO-09 — Notification" dataObjectRef="DO_K_DO09" />
+    <bpmn:dataObject id="DO_K_DO09" name="DO-09 — Notification" />
+    <bpmn:userTask id="task_K_Approve" name="Approve WD&#10;for construction works">
+      <bpmn:incoming>sf_K_No</bpmn:incoming>
+      <bpmn:outgoing>sf_K_SendApproval</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:dataObjectReference id="DOR_K_DO08" name="DO-08 — Stamped WD" dataObjectRef="DO_K_DO08" />
+    <bpmn:dataObject id="DO_K_DO08" name="DO-08 — Stamped WD" />
+    <bpmn:sendTask id="task_K_SendComments" name="Send list of comments&#10;to Contractor&#10;mf_03">
+      <bpmn:incoming>sf_K_Yes</bpmn:incoming>
+      <bpmn:outgoing>sf_K_WaitFix</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:receiveTask id="task_K_Receive" name="Receive WD package&#10;from Contractor&#10;mf_01">
+      <bpmn:outgoing>sf_K_receive_control</bpmn:outgoing>
+      <bpmn:dataOutputAssociation id="DataOutputAssociation_13os1tj">
+        <bpmn:targetRef>DOR_K_DO05</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:receiveTask>
+    <bpmn:dataObjectReference id="DOR_K_DO05" name="DO-05 — WD package" dataObjectRef="DO_K_DO05" />
+    <bpmn:dataObject id="DO_K_DO05" name="DO-05 — WD package" />
+    <bpmn:receiveTask id="task_K_ReceiveIOComments" name="Receive EO&#10;recommendations&#10;mf_05" />
+    <bpmn:exclusiveGateway id="gw_K_Defects" name="Violations&#10;identified?">
+      <bpmn:incoming>sf_K_control_gateway</bpmn:incoming>
+      <bpmn:outgoing>sf_K_Yes</bpmn:outgoing>
+      <bpmn:outgoing>sf_K_No</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:subProcess id="sp_IncomingControl_K" name="Incoming control&#10;of WD&#10;(B.2)">
+      <bpmn:incoming>sf_K_receive_control</bpmn:incoming>
+      <bpmn:incoming>sf_K_Resubmit</bpmn:incoming>
+      <bpmn:outgoing>sf_K_control_gateway</bpmn:outgoing>
+      <bpmn:dataOutputAssociation id="DataOutputAssociation_146m0qy">
+        <bpmn:targetRef>DOR_K_DO10</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:subProcess>
+    <bpmn:dataObjectReference id="DOR_K_DO11" name="DO-11 — EO recommendations" dataObjectRef="DO_K_DO11" />
+    <bpmn:dataObject id="DO_K_DO11" name="DO-11 — EO recommendations" />
+    <bpmn:dataObjectReference id="DOR_K_DO10" name="DO-10 — Incoming control protocol" dataObjectRef="DO_K_DO10" />
+    <bpmn:dataObject id="DO_K_DO10" name="DO-10 — Incoming control protocol" />
+    <bpmn:dataObjectReference id="DOR_K_DO07" name="DO-07 — Corrected WD" dataObjectRef="DO_K_DO07" />
+    <bpmn:dataObject id="DO_K_DO07" name="DO-07 — Corrected WD" />
+    <bpmn:dataObjectReference id="DOR_K_DO06" name="DO-06 — List of comments" dataObjectRef="DO_K_DO06" />
+    <bpmn:dataObject id="DO_K_DO06" name="DO-06 — List of comments" />
+    <bpmn:association id="assoc_K_approve_DO08" sourceRef="task_K_Approve" targetRef="DOR_K_DO08" />
+    <bpmn:association id="assoc_K_wait_DO07" sourceRef="task_K_WaitResubmit" targetRef="DOR_K_DO07" />
+    <bpmn:association id="assoc_K_sendComments_DO06" sourceRef="task_K_SendComments" targetRef="DOR_K_DO06" />
+    <bpmn:association id="assoc_K_recvIO_DO11" sourceRef="task_K_ReceiveIOComments" targetRef="DOR_K_DO11" />
+  </bpmn:process>
+  <bpmn:process id="Process_IO" isExecutable="false">
+    <bpmn:sequenceFlow id="sf_IO_receive_control" sourceRef="task_IO_Receive" targetRef="sp_IncomingControl_IO" />
+    <bpmn:sequenceFlow id="sf_IO_control_send" sourceRef="sp_IncomingControl_IO" targetRef="task_IO_SendComments" />
+    <bpmn:sequenceFlow id="sf_IO_End" sourceRef="task_IO_SendComments" targetRef="end_IO" />
+    <bpmn:receiveTask id="task_IO_Receive" name="Receive WD package&#10;from Contractor&#10;mf_02">
+      <bpmn:outgoing>sf_IO_receive_control</bpmn:outgoing>
+    </bpmn:receiveTask>
+    <bpmn:serviceTask id="sp_IncomingControl_IO" name="Incoming control&#10;of WD&#10;(B.2)">
+      <bpmn:incoming>sf_IO_receive_control</bpmn:incoming>
+      <bpmn:outgoing>sf_IO_control_send</bpmn:outgoing>
+      <bpmn:dataOutputAssociation id="DataOutputAssociation_10kd6jc">
+        <bpmn:targetRef>DOR_IO_DO10</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:serviceTask>
+    <bpmn:sendTask id="task_IO_SendComments" name="Send comments&#10;and recommendations&#10;mf_05 / mf_06">
+      <bpmn:incoming>sf_IO_control_send</bpmn:incoming>
+      <bpmn:outgoing>sf_IO_End</bpmn:outgoing>
+      <bpmn:dataOutputAssociation id="DataOutputAssociation_0cvu2f5">
+        <bpmn:targetRef>DOR_IO_DO11</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:sendTask>
+    <bpmn:endEvent id="end_IO" name="Recommendations&#10;sent">
+      <bpmn:incoming>sf_IO_End</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:dataObjectReference id="DOR_IO_DO05" name="DO-05 — WD package" dataObjectRef="DO_IO_DO05" />
+    <bpmn:dataObject id="DO_IO_DO05" name="DO-05 — WD package" />
+    <bpmn:dataObjectReference id="DOR_IO_DO10" name="DO-10 — Incoming control protocol" dataObjectRef="DO_IO_DO10" />
+    <bpmn:dataObject id="DO_IO_DO10" name="DO-10 — Incoming control protocol" />
+    <bpmn:dataObjectReference id="DOR_IO_DO11" name="DO-11 — EO recommendations" dataObjectRef="DO_IO_DO11" />
+    <bpmn:dataObject id="DO_IO_DO11" name="DO-11 — EO recommendations" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_Main">
+    <bpmndi:BPMNPlane id="BPMNPlane_Main" bpmnElement="Collaboration_Main">
+      <bpmndi:BPMNShape id="Shape_Participant_Contractor" bpmnElement="Participant_Contractor"><dc:Bounds x="27" y="160" width="2836" height="430" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_Participant_Customer" bpmnElement="Participant_Customer"><dc:Bounds x="27" y="590" width="2836" height="430" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_Participant_IO" bpmnElement="Participant_IO"><dc:Bounds x="27" y="1020" width="2836" height="430" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_start_C" bpmnElement="start_C"><dc:Bounds x="152" y="307" width="36" height="36" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_task_C_Prepare" bpmnElement="task_C_Prepare"><dc:Bounds x="320" y="284" width="160" height="82" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_sp_IncomingControl_C" bpmnElement="sp_IncomingControl_C" isExpanded="false"><dc:Bounds x="545" y="282" width="170" height="86" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_gw_C_Defects" bpmnElement="gw_C_Defects"><dc:Bounds x="832" y="297" width="56" height="56" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_task_C_Rework" bpmnElement="task_C_Rework"><dc:Bounds x="775" y="404" width="170" height="82" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_gw_C_SendSplit" bpmnElement="gw_C_SendSplit"><dc:Bounds x="1062" y="297" width="56" height="56" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_task_C_SendToCustomer" bpmnElement="task_C_SendToCustomer"><dc:Bounds x="1240" y="284" width="160" height="82" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_task_C_SendToIO" bpmnElement="task_C_SendToIO"><dc:Bounds x="1240" y="404" width="160" height="82" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_gw_C_AwaitResponse" bpmnElement="gw_C_AwaitResponse"><dc:Bounds x="1522" y="297" width="56" height="56" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_task_C_ReceiveComments" bpmnElement="task_C_ReceiveComments"><dc:Bounds x="1700" y="284" width="160" height="82" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_task_C_FixComments" bpmnElement="task_C_FixComments"><dc:Bounds x="1920" y="279" width="180" height="92" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_task_C_ReceiveApproval" bpmnElement="task_C_ReceiveApproval"><dc:Bounds x="2390" y="284" width="160" height="82" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_end_C" bpmnElement="end_C"><dc:Bounds x="2682" y="307" width="36" height="36" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_task_C_ReceiveIOComments" bpmnElement="task_C_ReceiveIOComments"><dc:Bounds x="1692.5" y="404" width="175" height="82" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_end_C_IOCopy" bpmnElement="end_C_IOCopy"><dc:Bounds x="1992" y="427" width="36" height="36" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_DOR_C_DO01" bpmnElement="DOR_C_DO01"><dc:Bounds x="295" y="184" width="50" height="62" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_DOR_C_DO02" bpmnElement="DOR_C_DO02"><dc:Bounds x="375" y="184" width="50" height="62" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_DOR_C_DO03" bpmnElement="DOR_C_DO03"><dc:Bounds x="455" y="184" width="50" height="62" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_DSR_C_DO04" bpmnElement="DSR_C_DO04"><dc:Bounds x="541" y="187" width="58" height="56" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_DOR_C_DO05" bpmnElement="DOR_C_DO05"><dc:Bounds x="315" y="499" width="50" height="62" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_DOR_C_DO10" bpmnElement="DOR_C_DO10"><dc:Bounds x="605" y="499" width="50" height="62" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_DOR_C_DO07A" bpmnElement="DOR_C_DO07A"><dc:Bounds x="945" y="499" width="50" height="62" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_DOR_C_DO06" bpmnElement="DOR_C_DO06"><dc:Bounds x="1680" y="499" width="50" height="62" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_DOR_C_DO07B" bpmnElement="DOR_C_DO07B"><dc:Bounds x="1985" y="499" width="50" height="62" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_DOR_C_DO11" bpmnElement="DOR_C_DO11"><dc:Bounds x="1845" y="499" width="50" height="62" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_DOR_C_DO08" bpmnElement="DOR_C_DO08"><dc:Bounds x="2400" y="499" width="50" height="62" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_DOR_C_DO09" bpmnElement="DOR_C_DO09"><dc:Bounds x="2490" y="499" width="50" height="62" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_task_K_Receive" bpmnElement="task_K_Receive"><dc:Bounds x="1240" y="714" width="160" height="82" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_sp_IncomingControl_K" bpmnElement="sp_IncomingControl_K" isExpanded="false"><dc:Bounds x="1465" y="712" width="170" height="86" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_task_K_ReceiveIOComments" bpmnElement="task_K_ReceiveIOComments"><dc:Bounds x="1462.5" y="834" width="175" height="82" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_gw_K_Defects" bpmnElement="gw_K_Defects"><dc:Bounds x="1752" y="727" width="56" height="56" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_task_K_SendComments" bpmnElement="task_K_SendComments"><dc:Bounds x="1925" y="714" width="170" height="82" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_task_K_WaitResubmit" bpmnElement="task_K_WaitResubmit"><dc:Bounds x="2160" y="714" width="160" height="82" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_task_K_Approve" bpmnElement="task_K_Approve"><dc:Bounds x="1927.5" y="834" width="165" height="82" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_task_K_SendApproval" bpmnElement="task_K_SendApproval"><dc:Bounds x="2152.5" y="834" width="175" height="82" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_end_K" bpmnElement="end_K"><dc:Bounds x="2452" y="857" width="36" height="36" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_DOR_K_DO05" bpmnElement="DOR_K_DO05"><dc:Bounds x="1295" y="929" width="50" height="62" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_DOR_K_DO10" bpmnElement="DOR_K_DO10"><dc:Bounds x="1525" y="614" width="50" height="62" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_DOR_K_DO11" bpmnElement="DOR_K_DO11"><dc:Bounds x="1625" y="929" width="50" height="62" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_DOR_K_DO06" bpmnElement="DOR_K_DO06"><dc:Bounds x="1985" y="614" width="50" height="62" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_DOR_K_DO07" bpmnElement="DOR_K_DO07"><dc:Bounds x="2215" y="614" width="50" height="62" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_DOR_K_DO08" bpmnElement="DOR_K_DO08"><dc:Bounds x="2120" y="929" width="50" height="62" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_DOR_K_DO09" bpmnElement="DOR_K_DO09"><dc:Bounds x="2310" y="929" width="50" height="62" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_task_IO_Receive" bpmnElement="task_IO_Receive"><dc:Bounds x="1240" y="1144" width="160" height="82" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_sp_IncomingControl_IO" bpmnElement="sp_IncomingControl_IO"><dc:Bounds x="1465" y="1142" width="170" height="86" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_task_IO_SendComments" bpmnElement="task_IO_SendComments"><dc:Bounds x="1690" y="1142" width="180" height="86" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_end_IO" bpmnElement="end_IO"><dc:Bounds x="1992" y="1167" width="36" height="36" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_DOR_IO_DO05" bpmnElement="DOR_IO_DO05"><dc:Bounds x="1295" y="1359" width="50" height="62" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_DOR_IO_DO10" bpmnElement="DOR_IO_DO10"><dc:Bounds x="1475" y="1359" width="50" height="62" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="Shape_DOR_IO_DO11" bpmnElement="DOR_IO_DO11"><dc:Bounds x="1755" y="1359" width="50" height="62" /></bpmndi:BPMNShape><bpmndi:BPMNEdge id="Edge_sf_C_start_prepare" bpmnElement="sf_C_start_prepare"><di:waypoint x="188" y="325" /><di:waypoint x="320" y="325" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_sf_C_prepare_control" bpmnElement="sf_C_prepare_control"><di:waypoint x="480" y="325" /><di:waypoint x="545" y="325" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_sf_C_control_gateway" bpmnElement="sf_C_control_gateway"><di:waypoint x="715" y="325" /><di:waypoint x="832" y="325" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_sf_C_def_no" bpmnElement="sf_C_def_no"><di:waypoint x="888" y="325" /><di:waypoint x="1062" y="325" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_sf_C_def_yes" bpmnElement="sf_C_def_yes"><di:waypoint x="860" y="353" /><di:waypoint x="860" y="405" /><di:waypoint x="737" y="405" /><di:waypoint x="737" y="445" /><di:waypoint x="775" y="445" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_sf_C_rework_loop" bpmnElement="sf_C_rework_loop"><di:waypoint x="775" y="445" /><di:waypoint x="737" y="445" /><di:waypoint x="737" y="517" /><di:waypoint x="630" y="517" /><di:waypoint x="630" y="368" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_sf_C_to_customer" bpmnElement="sf_C_to_customer"><di:waypoint x="1118" y="325" /><di:waypoint x="1240" y="325" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_sf_C_to_io" bpmnElement="sf_C_to_io"><di:waypoint x="1090" y="353" /><di:waypoint x="1090" y="445" /><di:waypoint x="1320" y="445" /><di:waypoint x="1320" y="404" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_sf_C_after_send_customer" bpmnElement="sf_C_after_send_customer"><di:waypoint x="1400" y="325" /><di:waypoint x="1522" y="325" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_sf_C_after_send_io" bpmnElement="sf_C_after_send_io"><di:waypoint x="1400" y="445" /><di:waypoint x="1692.5" y="445" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_sf_C_wait_comments" bpmnElement="sf_C_wait_comments"><di:waypoint x="1578" y="325" /><di:waypoint x="1700" y="325" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_sf_C_comments_fix" bpmnElement="sf_C_comments_fix"><di:waypoint x="1860" y="325" /><di:waypoint x="1920" y="325" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_sf_C_repeat_send" bpmnElement="sf_C_repeat_send"><di:waypoint x="2010" y="279" /><di:waypoint x="2010" y="177" /><di:waypoint x="1090" y="177" /><di:waypoint x="1090" y="297" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_sf_C_wait_approval" bpmnElement="sf_C_wait_approval"><di:waypoint x="1578" y="335" /><di:waypoint x="1616" y="335" /><di:waypoint x="1616" y="283" /><di:waypoint x="2352" y="283" /><di:waypoint x="2352" y="325" /><di:waypoint x="2390" y="325" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_sf_C_End" bpmnElement="sf_C_End"><di:waypoint x="2550" y="325" /><di:waypoint x="2682" y="325" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_sf_C_IOCopy_End" bpmnElement="sf_C_IOCopy_End"><di:waypoint x="1867.5" y="445" /><di:waypoint x="1992" y="445" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_sf_K_receive_control" bpmnElement="sf_K_receive_control"><di:waypoint x="1400" y="755" /><di:waypoint x="1465" y="755" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_sf_K_control_gateway" bpmnElement="sf_K_control_gateway"><di:waypoint x="1635" y="755" /><di:waypoint x="1752" y="755" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_sf_K_Yes" bpmnElement="sf_K_Yes"><di:waypoint x="1808" y="755" /><di:waypoint x="1925" y="755" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_sf_K_WaitFix" bpmnElement="sf_K_WaitFix"><di:waypoint x="2095" y="755" /><di:waypoint x="2160" y="755" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_sf_K_Resubmit" bpmnElement="sf_K_Resubmit"><di:waypoint x="2240" y="796" /><di:waypoint x="2240" y="1014" /><di:waypoint x="1550" y="1014" /><di:waypoint x="1550" y="798" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_sf_K_No" bpmnElement="sf_K_No"><di:waypoint x="1780" y="783" /><di:waypoint x="1780" y="833" /><di:waypoint x="2010" y="833" /><di:waypoint x="2010" y="834" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_sf_K_SendApproval" bpmnElement="sf_K_SendApproval"><di:waypoint x="2092.5" y="875" /><di:waypoint x="2152.5" y="875" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_sf_K_End" bpmnElement="sf_K_End"><di:waypoint x="2327.5" y="875" /><di:waypoint x="2452" y="875" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_sf_IO_receive_control" bpmnElement="sf_IO_receive_control"><di:waypoint x="1400" y="1185" /><di:waypoint x="1465" y="1185" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_sf_IO_control_send" bpmnElement="sf_IO_control_send"><di:waypoint x="1635" y="1185" /><di:waypoint x="1690" y="1185" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_sf_IO_End" bpmnElement="sf_IO_End"><di:waypoint x="1870" y="1185" /><di:waypoint x="1992" y="1185" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_mf_01" bpmnElement="mf_01"><di:waypoint x="1320" y="366" /><di:waypoint x="1320" y="714" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_mf_02" bpmnElement="mf_02"><di:waypoint x="1320" y="486" /><di:waypoint x="1320" y="1144" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_mf_03" bpmnElement="mf_03"><di:waypoint x="2010" y="714" /><di:waypoint x="2010" y="676" /><di:waypoint x="2120" y="676" /><di:waypoint x="2120" y="404" /><di:waypoint x="1780" y="404" /><di:waypoint x="1780" y="366" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_mf_04" bpmnElement="mf_04"><di:waypoint x="2240" y="834" /><di:waypoint x="2240" y="796" /><di:waypoint x="2582" y="796" /><di:waypoint x="2582" y="404" /><di:waypoint x="2470" y="404" /><di:waypoint x="2470" y="366" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_mf_05" bpmnElement="mf_05"><di:waypoint x="1780" y="1142" /><di:waypoint x="1780" y="1104" /><di:waypoint x="1876" y="1104" /><di:waypoint x="1876" y="954" /><di:waypoint x="1550" y="954" /><di:waypoint x="1550" y="916" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="Edge_mf_06" bpmnElement="mf_06"><di:waypoint x="1780" y="1142" /><di:waypoint x="1780" y="486" /></bpmndi:BPMNEdge></bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram>
+    <bpmndi:BPMNPlane bpmnElement="sp_IncomingControl_C" />
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram>
+    <bpmndi:BPMNPlane bpmnElement="sp_IncomingControl_K" />
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

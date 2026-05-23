@@ -1,0 +1,787 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<ns0:definitions xmlns:ns0="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:ns1="http://storm.bpmn2.ru/ns" xmlns:ns2="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:ns3="http://www.omg.org/spec/DD/20100524/DC" xmlns:ns4="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_GOST_58442_AnnexB_v10" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="3.0.0-dev">
+  <ns0:message id="msg_mf_01" name="mf_01 — WD package for approval" />
+  <ns0:message id="msg_mf_02" name="mf_02 — WD package for EO incoming control" />
+  <ns0:message id="msg_mf_03" name="mf_03 — List of comments (Form B.4)" />
+  <ns0:message id="msg_mf_04" name="mf_04 — WD approval notification" />
+  <ns0:message id="msg_mf_05" name="mf_05 — EO recommendations to the Customer" />
+  <ns0:message id="msg_mf_06" name="mf_06 — Copy of EO recommendations to the Contractor" />
+  <ns0:collaboration id="Collaboration_Main">
+    <ns0:participant id="Participant_Contractor" name="Contractor&#10;(construction control service)" processRef="Process_Contractor" />
+    <ns0:participant id="Participant_Customer" name="Customer&#10;(construction control service)" processRef="Process_Customer" />
+    <ns0:participant id="Participant_IO" name="Engineering Organization&#10;(construction control service)" processRef="Process_IO" />
+    <ns0:messageFlow id="mf_01" name="WD package" sourceRef="task_C_SendToCustomer" targetRef="task_K_Receive" messageRef="msg_mf_01" ns1:LabelWidth="65" ns1:LabelHeight="24" />
+    <ns0:messageFlow id="mf_02" name="WD package for EO" sourceRef="task_C_SendToIO" targetRef="task_IO_Receive" messageRef="msg_mf_02" />
+    <ns0:messageFlow id="mf_03" name="List of comments" sourceRef="task_K_SendComments" targetRef="task_C_ReceiveComments" messageRef="msg_mf_03" />
+    <ns0:messageFlow id="mf_04" name="Approval notification" sourceRef="task_K_SendApproval" targetRef="task_C_ReceiveApproval" messageRef="msg_mf_04" />
+    <ns0:messageFlow id="mf_05" sourceRef="task_IO_SendComments" targetRef="task_K_ReceiveIOComments" messageRef="msg_mf_05" />
+    <ns0:messageFlow id="mf_06" sourceRef="task_IO_SendComments" targetRef="task_C_ReceiveIOComments" messageRef="msg_mf_06" />
+  </ns0:collaboration>
+  <ns0:process id="Process_B2_IncomingControl" name="Incoming control of WD (B.2)" isExecutable="false">
+    <ns0:startEvent id="start_B2" name="Start">
+      <ns0:outgoing>sf_B2_1</ns0:outgoing>
+    </ns0:startEvent>
+    <ns0:userTask id="task_B2_Execute" name="Perform incoming&#10;control of WD under B.2">
+      <ns0:incoming>sf_B2_1</ns0:incoming>
+      <ns0:outgoing>sf_B2_2</ns0:outgoing>
+    </ns0:userTask>
+    <ns0:endEvent id="end_B2" name="Completed">
+      <ns0:incoming>sf_B2_2</ns0:incoming>
+    </ns0:endEvent>
+    <ns0:sequenceFlow id="sf_B2_1" sourceRef="start_B2" targetRef="task_B2_Execute" />
+    <ns0:sequenceFlow id="sf_B2_2" sourceRef="task_B2_Execute" targetRef="end_B2" />
+  </ns0:process>
+  <ns0:process id="Process_Contractor" isExecutable="false">
+    <ns0:startEvent id="start_C" name="Start working with WD">
+      <ns0:outgoing>sf_C_start_prepare</ns0:outgoing>
+    </ns0:startEvent>
+    <ns0:userTask id="task_C_Prepare" name="Prepare WD package&#10;or part of it">
+      <ns0:incoming>sf_C_start_prepare</ns0:incoming>
+      <ns0:outgoing>sf_C_prepare_control</ns0:outgoing>
+    </ns0:userTask>
+    <ns0:sendTask id="task_C_SendToCustomer" name="Send WD&#10;to Customer&#10;mf_01">
+      <ns0:incoming>sf_C_to_customer</ns0:incoming>
+      <ns0:incoming>sf_C_IO_no</ns0:incoming>
+      <ns0:outgoing>sf_C_after_send_customer</ns0:outgoing>
+    </ns0:sendTask>
+    <ns0:exclusiveGateway id="gw_C_AwaitResponse" name="Wait for&#10;Customer&#10;response">
+      <ns0:incoming>sf_C_after_send_customer</ns0:incoming>
+      <ns0:outgoing>sf_C_wait_comments</ns0:outgoing>
+      <ns0:outgoing>sf_C_wait_approval</ns0:outgoing>
+    </ns0:exclusiveGateway>
+    <ns0:sequenceFlow id="sf_C_start_prepare" sourceRef="start_C" targetRef="task_C_Prepare" />
+    <ns0:sequenceFlow id="sf_C_prepare_control" sourceRef="task_C_Prepare" targetRef="sp_IncomingControl_C" />
+    <ns0:sequenceFlow id="sf_C_control_gateway" sourceRef="sp_IncomingControl_C" targetRef="gw_C_Defects" />
+    <ns0:sequenceFlow id="sf_C_def_yes" name="Yes" sourceRef="gw_C_Defects" targetRef="task_C_Rework" ns1:LabelWidth="44" ns1:LabelHeight="14" />
+    <ns0:sequenceFlow id="sf_C_rework_loop" sourceRef="task_C_Rework" targetRef="sp_IncomingControl_C" />
+    <ns0:sequenceFlow id="sf_C_def_no" name="No" sourceRef="gw_C_Defects" targetRef="gw_C_IOInvolved" ns1:LabelWidth="30" ns1:LabelHeight="14" />
+    <ns0:sequenceFlow id="sf_C_to_customer" sourceRef="gw_C_SendSplit" targetRef="task_C_SendToCustomer" />
+    <ns0:sequenceFlow id="sf_C_to_io" sourceRef="gw_C_SendSplit" targetRef="task_C_SendToIO" />
+    <ns0:sequenceFlow id="sf_C_after_send_customer" sourceRef="task_C_SendToCustomer" targetRef="gw_C_AwaitResponse" />
+    <ns0:sequenceFlow id="sf_C_after_send_io" sourceRef="task_C_SendToIO" targetRef="task_C_ReceiveIOComments" />
+    <ns0:sequenceFlow id="sf_C_wait_comments" name="Comments" sourceRef="gw_C_AwaitResponse" targetRef="task_C_ReceiveComments" />
+    <ns0:sequenceFlow id="sf_C_comments_fix" sourceRef="task_C_ReceiveComments" targetRef="task_C_FixComments" />
+    <ns0:sequenceFlow id="sf_C_repeat_send" sourceRef="task_C_FixComments" targetRef="gw_C_SendSplit" />
+    <ns0:sequenceFlow id="sf_C_wait_approval" name="Approval" sourceRef="gw_C_AwaitResponse" targetRef="task_C_ReceiveApproval" />
+    <ns0:sequenceFlow id="sf_C_End" sourceRef="task_C_ReceiveApproval" targetRef="end_C" />
+    <ns0:sequenceFlow id="sf_C_IOCopy_End" sourceRef="task_C_ReceiveIOComments" targetRef="end_C_IOCopy" />
+    <ns0:exclusiveGateway id="gw_C_IOInvolved" name="EO&#10;contractually&#10;involved?">
+      <ns0:incoming>sf_C_def_no</ns0:incoming>
+      <ns0:outgoing>sf_C_IO_yes</ns0:outgoing>
+      <ns0:outgoing>sf_C_IO_no</ns0:outgoing>
+    </ns0:exclusiveGateway>
+    <ns0:dataObjectReference id="DOR_C_DO01" name="DO-01 — DD" dataObjectRef="DO_C_DO01" />
+    <ns0:dataObject id="DO_C_DO01" name="DO-01 — DD" />
+    <ns0:dataObjectReference id="DOR_C_DO02" name="DO-02 — List of DD" dataObjectRef="DO_C_DO02" />
+    <ns0:dataObject id="DO_C_DO02" name="DO-02 — List of DD" />
+    <ns0:dataObjectReference id="DOR_C_DO03" name="DO-03 — WD release schedule" dataObjectRef="DO_C_DO03" />
+    <ns0:dataObject id="DO_C_DO03" name="DO-03 — WD release schedule" />
+    <ns0:dataStoreReference id="DSR_C_DO04" name="DO-04 — Contract" />
+    <ns0:callActivity id="sp_IncomingControl_C" name="Incoming control&#10;of WD&#10;(B.2)" calledElement="Process_B2_IncomingControl">
+      <ns0:incoming>sf_C_prepare_control</ns0:incoming>
+      <ns0:incoming>sf_C_rework_loop</ns0:incoming>
+      <ns0:outgoing>sf_C_control_gateway</ns0:outgoing>
+      <ns0:dataOutputAssociation id="DataOutputAssociation_0ftzu9m">
+        <ns0:targetRef>DOR_C_DO10</ns0:targetRef>
+      </ns0:dataOutputAssociation>
+    </ns0:callActivity>
+    <ns0:exclusiveGateway id="gw_C_Defects" name="Violations&#10;identified?">
+      <ns0:incoming>sf_C_control_gateway</ns0:incoming>
+      <ns0:outgoing>sf_C_def_yes</ns0:outgoing>
+      <ns0:outgoing>sf_C_def_no</ns0:outgoing>
+    </ns0:exclusiveGateway>
+    <ns0:userTask id="task_C_Rework" name="Revise WD&#10;(address violations)">
+      <ns0:incoming>sf_C_def_yes</ns0:incoming>
+      <ns0:outgoing>sf_C_rework_loop</ns0:outgoing>
+      <ns0:dataOutputAssociation id="DataOutputAssociation_1bjecex">
+        <ns0:targetRef>DOR_C_DO07A</ns0:targetRef>
+      </ns0:dataOutputAssociation>
+    </ns0:userTask>
+    <ns0:receiveTask id="task_C_ReceiveComments" name="Receive comments&#10;from Customer&#10;mf_03">
+      <ns0:incoming>sf_C_wait_comments</ns0:incoming>
+      <ns0:outgoing>sf_C_comments_fix</ns0:outgoing>
+      <ns0:dataOutputAssociation id="DataOutputAssociation_06ube8p">
+        <ns0:targetRef>DOR_C_DO06</ns0:targetRef>
+      </ns0:dataOutputAssociation>
+    </ns0:receiveTask>
+    <ns0:userTask id="task_C_FixComments" name="Address comments&#10;and prepare&#10;corrected WD">
+      <ns0:incoming>sf_C_comments_fix</ns0:incoming>
+      <ns0:outgoing>sf_C_repeat_send</ns0:outgoing>
+      <ns0:property id="Property_17vrign" name="__targetRef_placeholder" />
+      <ns0:dataInputAssociation id="DataInputAssociation_0t0tp92">
+        <ns0:sourceRef>DOR_C_DO06</ns0:sourceRef>
+        <ns0:targetRef>Property_17vrign</ns0:targetRef>
+      </ns0:dataInputAssociation>
+    </ns0:userTask>
+    <ns0:receiveTask id="task_C_ReceiveApproval" name="Receive WD&#10;approval notification&#10;mf_04">
+      <ns0:incoming>sf_C_wait_approval</ns0:incoming>
+      <ns0:outgoing>sf_C_End</ns0:outgoing>
+      <ns0:dataOutputAssociation id="DataOutputAssociation_1tz3hd5">
+        <ns0:targetRef>DOR_C_DO08</ns0:targetRef>
+      </ns0:dataOutputAssociation>
+      <ns0:dataOutputAssociation id="DataOutputAssociation_1nef7rc">
+        <ns0:targetRef>DOR_C_DO09</ns0:targetRef>
+      </ns0:dataOutputAssociation>
+    </ns0:receiveTask>
+    <ns0:endEvent id="end_C" name="WD approved&#10;for construction works">
+      <ns0:incoming>sf_C_End</ns0:incoming>
+    </ns0:endEvent>
+    <ns0:receiveTask id="task_C_ReceiveIOComments" name="Receive copy of&#10;EO recommendations&#10;mf_06">
+      <ns0:incoming>sf_C_after_send_io</ns0:incoming>
+      <ns0:outgoing>sf_C_IOCopy_End</ns0:outgoing>
+    </ns0:receiveTask>
+    <ns0:sendTask id="task_C_SendToIO" name="Send WD&#10;to EO&#10;mf_02">
+      <ns0:incoming>sf_C_to_io</ns0:incoming>
+      <ns0:outgoing>sf_C_after_send_io</ns0:outgoing>
+    </ns0:sendTask>
+    <ns0:parallelGateway id="gw_C_SendSplit" name="Send&#10;in parallel">
+      <ns0:incoming>sf_C_repeat_send</ns0:incoming>
+      <ns0:incoming>sf_C_IO_yes</ns0:incoming>
+      <ns0:outgoing>sf_C_to_customer</ns0:outgoing>
+      <ns0:outgoing>sf_C_to_io</ns0:outgoing>
+    </ns0:parallelGateway>
+    <ns0:endEvent id="end_C_IOCopy" name="Copy of EO recommendations&#10;received">
+      <ns0:incoming>sf_C_IOCopy_End</ns0:incoming>
+    </ns0:endEvent>
+    <ns0:sequenceFlow id="sf_C_IO_yes" name="Yes" sourceRef="gw_C_IOInvolved" targetRef="gw_C_SendSplit" />
+    <ns0:sequenceFlow id="sf_C_IO_no" name="No" sourceRef="gw_C_IOInvolved" targetRef="task_C_SendToCustomer" />
+    <ns0:dataObjectReference id="DOR_C_DO07A" name="DO-07 — Corrected WD" dataObjectRef="DO_C_DO07A" />
+    <ns0:dataObject id="DO_C_DO07A" name="DO-07 — Corrected WD" />
+    <ns0:dataObjectReference id="DOR_C_DO06" name="DO-06 — List of comments" dataObjectRef="DO_C_DO06" />
+    <ns0:dataObject id="DO_C_DO06" name="DO-06 — List of comments" />
+    <ns0:dataObjectReference id="DOR_C_DO11" name="DO-11 — EO recommendations" dataObjectRef="DO_C_DO11" />
+    <ns0:dataObject id="DO_C_DO11" name="DO-11 — EO recommendations" />
+    <ns0:dataObjectReference id="DOR_C_DO07B" name="DO-07 — Corrected WD" dataObjectRef="DO_C_DO07B" />
+    <ns0:dataObject id="DO_C_DO07B" name="DO-07 — Corrected WD" />
+    <ns0:dataObjectReference id="DOR_C_DO08" name="DO-08 — Stamped WD" dataObjectRef="DO_C_DO08" />
+    <ns0:dataObject id="DO_C_DO08" name="DO-08 — Stamped WD" />
+    <ns0:dataObjectReference id="DOR_C_DO09" name="DO-09 — Notification" dataObjectRef="DO_C_DO09" />
+    <ns0:dataObject id="DO_C_DO09" name="DO-09 — Notification" />
+    <ns0:dataObjectReference id="DOR_C_DO05" name="DO-05 — WD package" dataObjectRef="DO_C_DO05" />
+    <ns0:dataObject id="DO_C_DO05" name="DO-05 — WD package" />
+    <ns0:dataObjectReference id="DOR_C_DO10" name="DO-10 — Incoming control protocol" dataObjectRef="DO_C_DO10" />
+    <ns0:dataObject id="DO_C_DO10" name="DO-10 — Incoming control protocol" />
+    <ns0:association id="assoc_C_prep_DO05" sourceRef="task_C_Prepare" targetRef="DOR_C_DO05" />
+    <ns0:association id="assoc_C_fix_DO07" sourceRef="task_C_FixComments" targetRef="DOR_C_DO07B" />
+    <ns0:association id="assoc_C_recvIO_DO11" sourceRef="task_C_ReceiveIOComments" targetRef="DOR_C_DO11" />
+  </ns0:process>
+  <ns0:process id="Process_Customer" isExecutable="false">
+    <ns0:sequenceFlow id="sf_K_receive_control" sourceRef="task_K_Receive" targetRef="sp_IncomingControl_K" />
+    <ns0:sequenceFlow id="sf_K_control_gateway" sourceRef="sp_IncomingControl_K" targetRef="gw_K_IOInvolved" />
+    <ns0:sequenceFlow id="sf_K_Yes" name="Yes" sourceRef="gw_K_Defects" targetRef="task_K_SendComments" ns1:LabelWidth="30" ns1:LabelHeight="14" />
+    <ns0:sequenceFlow id="sf_K_WaitFix" sourceRef="task_K_SendComments" targetRef="task_K_WaitResubmit" />
+    <ns0:sequenceFlow id="sf_K_Resubmit" sourceRef="task_K_WaitResubmit" targetRef="call_K_Recontrol" />
+    <ns0:sequenceFlow id="sf_K_No" name="No" sourceRef="gw_K_Defects" targetRef="task_K_Approve" ns1:LabelWidth="30" ns1:LabelHeight="17" />
+    <ns0:sequenceFlow id="sf_K_SendApproval" sourceRef="task_K_Approve" targetRef="task_K_SendApproval" />
+    <ns0:sequenceFlow id="sf_K_End" sourceRef="task_K_SendApproval" targetRef="end_K" />
+    <ns0:endEvent id="end_K" name="WD approved,&#10;notification sent">
+      <ns0:incoming>sf_K_End</ns0:incoming>
+    </ns0:endEvent>
+    <ns0:sendTask id="task_K_SendApproval" name="Send WD approval&#10;notification&#10;mf_04">
+      <ns0:incoming>sf_K_SendApproval</ns0:incoming>
+      <ns0:outgoing>sf_K_End</ns0:outgoing>
+      <ns0:dataOutputAssociation id="DataOutputAssociation_0fi6s5u">
+        <ns0:targetRef>DOR_K_DO09</ns0:targetRef>
+      </ns0:dataOutputAssociation>
+    </ns0:sendTask>
+    <ns0:receiveTask id="task_K_WaitResubmit" name="Wait for&#10;corrected WD">
+      <ns0:incoming>sf_K_WaitFix</ns0:incoming>
+      <ns0:outgoing>sf_K_Resubmit</ns0:outgoing>
+    </ns0:receiveTask>
+    <ns0:startEvent id="start_K" name="Start&#10;WD review">
+      <ns0:outgoing>sf_K_start_receive</ns0:outgoing>
+    </ns0:startEvent>
+    <ns0:exclusiveGateway id="gw_K_IOInvolved" name="EO&#10;contractually&#10;involved?">
+      <ns0:incoming>sf_K_control_gateway</ns0:incoming>
+      <ns0:outgoing>sf_K_IO_yes</ns0:outgoing>
+      <ns0:outgoing>sf_K_IO_no</ns0:outgoing>
+    </ns0:exclusiveGateway>
+    <ns0:callActivity id="call_K_Recontrol" name="Repeated incoming&#10;control of WD&#10;(B.2)" calledElement="Process_B2_IncomingControl">
+      <ns0:incoming>sf_K_Resubmit</ns0:incoming>
+      <ns0:outgoing>sf_K_Recontrol_Defects</ns0:outgoing>
+    </ns0:callActivity>
+    <ns0:dataObjectReference id="DOR_K_DO09" name="DO-09 — Notification" dataObjectRef="DO_K_DO09" />
+    <ns0:dataObject id="DO_K_DO09" name="DO-09 — Notification" />
+    <ns0:userTask id="task_K_Approve" name="Approve WD&#10;for construction works">
+      <ns0:incoming>sf_K_No</ns0:incoming>
+      <ns0:outgoing>sf_K_SendApproval</ns0:outgoing>
+    </ns0:userTask>
+    <ns0:dataObjectReference id="DOR_K_DO08" name="DO-08 — Stamped WD" dataObjectRef="DO_K_DO08" />
+    <ns0:dataObject id="DO_K_DO08" name="DO-08 — Stamped WD" />
+    <ns0:sendTask id="task_K_SendComments" name="Send list of comments&#10;to Contractor&#10;mf_03">
+      <ns0:incoming>sf_K_Yes</ns0:incoming>
+      <ns0:outgoing>sf_K_WaitFix</ns0:outgoing>
+    </ns0:sendTask>
+    <ns0:receiveTask id="task_K_Receive" name="Receive WD package&#10;from Contractor&#10;mf_01">
+      <ns0:incoming>sf_K_start_receive</ns0:incoming>
+      <ns0:outgoing>sf_K_receive_control</ns0:outgoing>
+      <ns0:dataOutputAssociation id="DataOutputAssociation_13os1tj">
+        <ns0:targetRef>DOR_K_DO05</ns0:targetRef>
+      </ns0:dataOutputAssociation>
+    </ns0:receiveTask>
+    <ns0:receiveTask id="task_K_ReceiveIOComments" name="Receive EO&#10;recommendations&#10;(if applicable)">
+      <ns0:incoming>sf_K_IO_yes</ns0:incoming>
+      <ns0:outgoing>sf_K_IO_to_def</ns0:outgoing>
+    </ns0:receiveTask>
+    <ns0:exclusiveGateway id="gw_K_Defects" name="Violations&#10;identified?">
+      <ns0:incoming>sf_K_IO_no</ns0:incoming>
+      <ns0:incoming>sf_K_IO_to_def</ns0:incoming>
+      <ns0:incoming>sf_K_Recontrol_Defects</ns0:incoming>
+      <ns0:outgoing>sf_K_Yes</ns0:outgoing>
+      <ns0:outgoing>sf_K_No</ns0:outgoing>
+    </ns0:exclusiveGateway>
+    <ns0:callActivity id="sp_IncomingControl_K" name="Incoming control&#10;of WD&#10;(B.2)" calledElement="Process_B2_IncomingControl">
+      <ns0:incoming>sf_K_receive_control</ns0:incoming>
+      <ns0:outgoing>sf_K_control_gateway</ns0:outgoing>
+      <ns0:dataOutputAssociation id="DataOutputAssociation_146m0qy">
+        <ns0:targetRef>DOR_K_DO10</ns0:targetRef>
+      </ns0:dataOutputAssociation>
+    </ns0:callActivity>
+    <ns0:sequenceFlow id="sf_K_start_receive" sourceRef="start_K" targetRef="task_K_Receive" />
+    <ns0:sequenceFlow id="sf_K_IO_yes" name="Yes" sourceRef="gw_K_IOInvolved" targetRef="task_K_ReceiveIOComments" />
+    <ns0:sequenceFlow id="sf_K_IO_no" name="No" sourceRef="gw_K_IOInvolved" targetRef="gw_K_Defects" />
+    <ns0:sequenceFlow id="sf_K_IO_to_def" sourceRef="task_K_ReceiveIOComments" targetRef="gw_K_Defects" />
+    <ns0:sequenceFlow id="sf_K_Recontrol_Defects" sourceRef="call_K_Recontrol" targetRef="gw_K_Defects" />
+    <ns0:dataObjectReference id="DOR_K_DO07" name="DO-07 — Corrected WD" dataObjectRef="DO_K_DO07" />
+    <ns0:dataObject id="DO_K_DO07" name="DO-07 — Corrected WD" />
+    <ns0:dataObjectReference id="DOR_K_DO11" name="DO-11 — EO recommendations" dataObjectRef="DO_K_DO11" />
+    <ns0:dataObject id="DO_K_DO11" name="DO-11 — EO recommendations" />
+    <ns0:dataObjectReference id="DOR_K_DO05" name="DO-05 — WD package" dataObjectRef="DO_K_DO05" />
+    <ns0:dataObject id="DO_K_DO05" name="DO-05 — WD package" />
+    <ns0:dataObjectReference id="DOR_K_DO06" name="DO-06 — List of comments" dataObjectRef="DO_K_DO06" />
+    <ns0:dataObject id="DO_K_DO06" name="DO-06 — List of comments" />
+    <ns0:dataObjectReference id="DOR_K_DO10" name="DO-10 — Incoming control protocol" dataObjectRef="DO_K_DO10" />
+    <ns0:dataObject id="DO_K_DO10" name="DO-10 — Incoming control protocol" />
+    <ns0:association id="assoc_K_approve_DO08" sourceRef="task_K_Approve" targetRef="DOR_K_DO08" />
+    <ns0:association id="assoc_K_wait_DO07" sourceRef="task_K_WaitResubmit" targetRef="DOR_K_DO07" />
+    <ns0:association id="assoc_K_sendComments_DO06" sourceRef="task_K_SendComments" targetRef="DOR_K_DO06" />
+    <ns0:association id="assoc_K_recvIO_DO11" sourceRef="task_K_ReceiveIOComments" targetRef="DOR_K_DO11" />
+  </ns0:process>
+  <ns0:process id="Process_IO" isExecutable="false">
+    <ns0:sequenceFlow id="sf_IO_receive_control" sourceRef="task_IO_Receive" targetRef="sp_IncomingControl_IO" />
+    <ns0:sequenceFlow id="sf_IO_control_send" sourceRef="sp_IncomingControl_IO" targetRef="task_IO_SendComments" />
+    <ns0:sequenceFlow id="sf_IO_End" sourceRef="task_IO_SendComments" targetRef="end_IO" />
+    <ns0:receiveTask id="task_IO_Receive" name="Receive WD package&#10;from Contractor&#10;mf_02">
+      <ns0:incoming>sf_IO_start_receive</ns0:incoming>
+      <ns0:outgoing>sf_IO_receive_control</ns0:outgoing>
+    </ns0:receiveTask>
+    <ns0:startEvent id="start_IO" name="Start&#10;WD review">
+      <ns0:outgoing>sf_IO_start_receive</ns0:outgoing>
+    </ns0:startEvent>
+    <ns0:callActivity id="sp_IncomingControl_IO" name="Incoming control&#10;of WD&#10;(B.2)" calledElement="Process_B2_IncomingControl">
+      <ns0:incoming>sf_IO_receive_control</ns0:incoming>
+      <ns0:outgoing>sf_IO_control_send</ns0:outgoing>
+      <ns0:dataOutputAssociation id="DataOutputAssociation_10kd6jc">
+        <ns0:targetRef>DOR_IO_DO10</ns0:targetRef>
+      </ns0:dataOutputAssociation>
+    </ns0:callActivity>
+    <ns0:sendTask id="task_IO_SendComments" name="Send comments&#10;and recommendations&#10;mf_05 / mf_06">
+      <ns0:incoming>sf_IO_control_send</ns0:incoming>
+      <ns0:outgoing>sf_IO_End</ns0:outgoing>
+      <ns0:dataOutputAssociation id="DataOutputAssociation_0cvu2f5">
+        <ns0:targetRef>DOR_IO_DO11</ns0:targetRef>
+      </ns0:dataOutputAssociation>
+    </ns0:sendTask>
+    <ns0:endEvent id="end_IO" name="Recommendations&#10;sent">
+      <ns0:incoming>sf_IO_End</ns0:incoming>
+    </ns0:endEvent>
+    <ns0:sequenceFlow id="sf_IO_start_receive" sourceRef="start_IO" targetRef="task_IO_Receive" />
+    <ns0:dataObjectReference id="DOR_IO_DO05" name="DO-05 — WD package" dataObjectRef="DO_IO_DO05" />
+    <ns0:dataObject id="DO_IO_DO05" name="DO-05 — WD package" />
+    <ns0:dataObjectReference id="DOR_IO_DO10" name="DO-10 — Incoming control protocol" dataObjectRef="DO_IO_DO10" />
+    <ns0:dataObject id="DO_IO_DO10" name="DO-10 — Incoming control protocol" />
+    <ns0:dataObjectReference id="DOR_IO_DO11" name="DO-11 — EO recommendations" dataObjectRef="DO_IO_DO11" />
+    <ns0:dataObject id="DO_IO_DO11" name="DO-11 — EO recommendations" />
+  </ns0:process>
+  <ns2:BPMNDiagram id="BPMNDiagram_Main">
+    <ns2:BPMNPlane id="BPMNPlane_Main" bpmnElement="Collaboration_Main">
+      <ns2:BPMNShape id="Shape_Participant_Contractor" bpmnElement="Participant_Contractor" isHorizontal="true">
+        <ns3:Bounds x="27" y="140" width="2836" height="430" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_start_C" bpmnElement="start_C">
+        <ns3:Bounds x="152" y="307" width="36" height="36" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_task_C_Prepare" bpmnElement="task_C_Prepare">
+        <ns3:Bounds x="320" y="284" width="160" height="82" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_task_C_SendToCustomer" bpmnElement="task_C_SendToCustomer">
+        <ns3:Bounds x="1240" y="284" width="160" height="82" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_gw_C_AwaitResponse" bpmnElement="gw_C_AwaitResponse" isMarkerVisible="true">
+        <ns3:Bounds x="1522" y="297" width="56" height="56" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_gw_C_IOInvolved" bpmnElement="gw_C_IOInvolved" isMarkerVisible="true">
+        <ns3:Bounds x="947" y="297" width="56" height="56" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_DOR_C_DO01" bpmnElement="DOR_C_DO01">
+        <ns3:Bounds x="295" y="184" width="50" height="62" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_DOR_C_DO02" bpmnElement="DOR_C_DO02">
+        <ns3:Bounds x="375" y="184" width="50" height="62" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_DOR_C_DO03" bpmnElement="DOR_C_DO03">
+        <ns3:Bounds x="455" y="184" width="50" height="62" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_DSR_C_DO04" bpmnElement="DSR_C_DO04">
+        <ns3:Bounds x="541" y="187" width="58" height="56" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_sp_IncomingControl_C" bpmnElement="sp_IncomingControl_C" isExpanded="false">
+        <ns3:Bounds x="545" y="282" width="170" height="86" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_gw_C_Defects" bpmnElement="gw_C_Defects" isMarkerVisible="true">
+        <ns3:Bounds x="832" y="297" width="56" height="56" />
+        <ns2:BPMNLabel>
+          <ns3:Bounds x="831" y="263" width="57" height="24" />
+        </ns2:BPMNLabel>
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_task_C_Rework" bpmnElement="task_C_Rework">
+        <ns3:Bounds x="775" y="404" width="170" height="82" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_task_C_ReceiveComments" bpmnElement="task_C_ReceiveComments">
+        <ns3:Bounds x="1700" y="284" width="160" height="82" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_task_C_FixComments" bpmnElement="task_C_FixComments">
+        <ns3:Bounds x="1920" y="279" width="180" height="92" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_task_C_ReceiveApproval" bpmnElement="task_C_ReceiveApproval">
+        <ns3:Bounds x="2390" y="284" width="160" height="82" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_end_C" bpmnElement="end_C">
+        <ns3:Bounds x="2682" y="307" width="36" height="36" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_task_C_ReceiveIOComments" bpmnElement="task_C_ReceiveIOComments">
+        <ns3:Bounds x="1692.5" y="404" width="175" height="82" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_task_C_SendToIO" bpmnElement="task_C_SendToIO">
+        <ns3:Bounds x="1240" y="404" width="160" height="82" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_gw_C_SendSplit" bpmnElement="gw_C_SendSplit">
+        <ns3:Bounds x="1062" y="297" width="56" height="56" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_end_C_IOCopy" bpmnElement="end_C_IOCopy">
+        <ns3:Bounds x="1992" y="427" width="36" height="36" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_DOR_C_DO07A" bpmnElement="DOR_C_DO07A">
+        <ns3:Bounds x="965" y="469" width="50" height="62" />
+        <ns2:BPMNLabel>
+          <ns3:Bounds x="949" y="531" width="83" height="36" />
+        </ns2:BPMNLabel>
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_DOR_C_DO06" bpmnElement="DOR_C_DO06">
+        <ns3:Bounds x="1625" y="459" width="50" height="62" />
+        <ns2:BPMNLabel>
+          <ns3:Bounds x="1623" y="521" width="55" height="36" />
+        </ns2:BPMNLabel>
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_DOR_C_DO11" bpmnElement="DOR_C_DO11">
+        <ns3:Bounds x="1885" y="459" width="50" height="62" />
+        <ns2:BPMNLabel>
+          <ns3:Bounds x="1873" y="521" width="74" height="36" />
+        </ns2:BPMNLabel>
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_DOR_C_DO07B" bpmnElement="DOR_C_DO07B">
+        <ns3:Bounds x="2065" y="469" width="50" height="62" />
+        <ns2:BPMNLabel>
+          <ns3:Bounds x="2049" y="531" width="83" height="36" />
+        </ns2:BPMNLabel>
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_DOR_C_DO08" bpmnElement="DOR_C_DO08">
+        <ns3:Bounds x="2400" y="469" width="50" height="62" />
+        <ns2:BPMNLabel>
+          <ns3:Bounds x="2387" y="531" width="76" height="24" />
+        </ns2:BPMNLabel>
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_DOR_C_DO09" bpmnElement="DOR_C_DO09">
+        <ns3:Bounds x="2490" y="469" width="50" height="62" />
+        <ns2:BPMNLabel>
+          <ns3:Bounds x="2482" y="531" width="67" height="24" />
+        </ns2:BPMNLabel>
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_DOR_C_DO05" bpmnElement="DOR_C_DO05">
+        <ns3:Bounds x="375" y="414" width="50" height="62" />
+        <ns2:BPMNLabel>
+          <ns3:Bounds x="368" y="476" width="65" height="24" />
+        </ns2:BPMNLabel>
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_DOR_C_DO10" bpmnElement="DOR_C_DO10">
+        <ns3:Bounds x="605" y="414" width="50" height="62" />
+        <ns2:BPMNLabel>
+          <ns3:Bounds x="607" y="476" width="47" height="48" />
+        </ns2:BPMNLabel>
+      </ns2:BPMNShape>
+      <ns2:BPMNEdge id="Edge_sf_C_start_prepare" bpmnElement="sf_C_start_prepare">
+        <ns4:waypoint x="188" y="325" />
+        <ns4:waypoint x="320" y="325" />
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_sf_C_prepare_control" bpmnElement="sf_C_prepare_control">
+        <ns4:waypoint x="480" y="325" />
+        <ns4:waypoint x="545" y="325" />
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_sf_C_control_gateway" bpmnElement="sf_C_control_gateway">
+        <ns4:waypoint x="715" y="325" />
+        <ns4:waypoint x="832" y="325" />
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_sf_C_def_yes" bpmnElement="sf_C_def_yes">
+        <ns4:waypoint x="860" y="353" />
+        <ns4:waypoint x="860" y="380" />
+        <ns4:waypoint x="750" y="380" />
+        <ns4:waypoint x="750" y="445" />
+        <ns4:waypoint x="775" y="445" />
+        <ns2:BPMNLabel>
+          <ns3:Bounds x="743" y="403" width="44" height="14" />
+        </ns2:BPMNLabel>
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_sf_C_rework_loop" bpmnElement="sf_C_rework_loop">
+        <ns4:waypoint x="945" y="445" />
+        <ns4:waypoint x="1020" y="445" />
+        <ns4:waypoint x="1020" y="250" />
+        <ns4:waypoint x="630" y="250" />
+        <ns4:waypoint x="630" y="282" />
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_sf_C_def_no" bpmnElement="sf_C_def_no">
+        <ns4:waypoint x="888" y="325" />
+        <ns4:waypoint x="947" y="325" />
+        <ns2:BPMNLabel>
+          <ns3:Bounds x="903" y="300" width="30" height="14" />
+        </ns2:BPMNLabel>
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_sf_C_to_customer" bpmnElement="sf_C_to_customer">
+        <ns4:waypoint x="1118" y="325" />
+        <ns4:waypoint x="1240" y="325" />
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_sf_C_to_io" bpmnElement="sf_C_to_io">
+        <ns4:waypoint x="1090" y="353" />
+        <ns4:waypoint x="1090" y="445" />
+        <ns4:waypoint x="1240" y="445" />
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_sf_C_after_send_customer" bpmnElement="sf_C_after_send_customer">
+        <ns4:waypoint x="1400" y="325" />
+        <ns4:waypoint x="1522" y="325" />
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_sf_C_after_send_io" bpmnElement="sf_C_after_send_io">
+        <ns4:waypoint x="1400" y="445" />
+        <ns4:waypoint x="1692.5" y="445" />
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_sf_C_wait_comments" bpmnElement="sf_C_wait_comments">
+        <ns4:waypoint x="1578" y="325" />
+        <ns4:waypoint x="1700" y="325" />
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_sf_C_comments_fix" bpmnElement="sf_C_comments_fix">
+        <ns4:waypoint x="1860" y="325" />
+        <ns4:waypoint x="1920" y="325" />
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_sf_C_repeat_send" bpmnElement="sf_C_repeat_send">
+        <ns4:waypoint x="2010" y="279" />
+        <ns4:waypoint x="2010" y="220" />
+        <ns4:waypoint x="1090" y="220" />
+        <ns4:waypoint x="1090" y="297" />
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_sf_C_wait_approval" bpmnElement="sf_C_wait_approval">
+        <ns4:waypoint x="1550" y="297" />
+        <ns4:waypoint x="1550" y="180" />
+        <ns4:waypoint x="2350" y="180" />
+        <ns4:waypoint x="2350" y="325" />
+        <ns4:waypoint x="2390" y="325" />
+        <ns2:BPMNLabel>
+          <ns3:Bounds x="1916" y="155" width="68" height="12" />
+        </ns2:BPMNLabel>
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_sf_C_End" bpmnElement="sf_C_End">
+        <ns4:waypoint x="2550" y="325" />
+        <ns4:waypoint x="2682" y="325" />
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_sf_C_IOCopy_End" bpmnElement="sf_C_IOCopy_End">
+        <ns4:waypoint x="1867.5" y="445" />
+        <ns4:waypoint x="1992" y="445" />
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_sf_C_IO_yes" bpmnElement="sf_C_IO_yes">
+        <ns4:waypoint x="1003" y="325" />
+        <ns4:waypoint x="1062" y="325" />
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_sf_C_IO_no" bpmnElement="sf_C_IO_no">
+        <ns4:waypoint x="975" y="297" />
+        <ns4:waypoint x="975" y="180" />
+        <ns4:waypoint x="1320" y="180" />
+        <ns4:waypoint x="1320" y="284" />
+        <ns2:BPMNLabel>
+          <ns3:Bounds x="1138" y="155" width="19" height="12" />
+        </ns2:BPMNLabel>
+      </ns2:BPMNEdge>
+      <ns2:BPMNShape id="Shape_Participant_Customer" bpmnElement="Participant_Customer" isHorizontal="true">
+        <ns3:Bounds x="27" y="570" width="2836" height="450" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_end_K" bpmnElement="end_K">
+        <ns3:Bounds x="2452" y="857" width="36" height="36" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_task_K_SendApproval" bpmnElement="task_K_SendApproval">
+        <ns3:Bounds x="2152.5" y="834" width="175" height="82" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_task_K_WaitResubmit" bpmnElement="task_K_WaitResubmit">
+        <ns3:Bounds x="2160" y="714" width="160" height="82" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_start_K" bpmnElement="start_K">
+        <ns3:Bounds x="1118" y="737" width="36" height="36" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_gw_K_IOInvolved" bpmnElement="gw_K_IOInvolved" isMarkerVisible="true">
+        <ns3:Bounds x="1678.4" y="727" width="56" height="56" />
+        <ns2:BPMNLabel>
+          <ns3:Bounds x="1676" y="681" width="59" height="36" />
+        </ns2:BPMNLabel>
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_call_K_Recontrol" bpmnElement="call_K_Recontrol" isExpanded="false">
+        <ns3:Bounds x="2155" y="602" width="170" height="86" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_DOR_K_DO09" bpmnElement="DOR_K_DO09">
+        <ns3:Bounds x="2310" y="929" width="50" height="62" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_task_K_Approve" bpmnElement="task_K_Approve">
+        <ns3:Bounds x="1927.5" y="834" width="165" height="82" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_DOR_K_DO08" bpmnElement="DOR_K_DO08">
+        <ns3:Bounds x="2120" y="929" width="50" height="62" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_task_K_SendComments" bpmnElement="task_K_SendComments">
+        <ns3:Bounds x="1925" y="714" width="170" height="82" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_task_K_Receive" bpmnElement="task_K_Receive">
+        <ns3:Bounds x="1240" y="714" width="160" height="82" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_task_K_ReceiveIOComments" bpmnElement="task_K_ReceiveIOComments">
+        <ns3:Bounds x="1462.5" y="834" width="175" height="82" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_gw_K_Defects" bpmnElement="gw_K_Defects" isMarkerVisible="true">
+        <ns3:Bounds x="1752" y="727" width="56" height="56" />
+        <ns2:BPMNLabel>
+          <ns3:Bounds x="1721" y="590" width="57" height="24" />
+        </ns2:BPMNLabel>
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_sp_IncomingControl_K" bpmnElement="sp_IncomingControl_K" isExpanded="false">
+        <ns3:Bounds x="1465" y="712" width="170" height="86" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_DOR_K_DO07" bpmnElement="DOR_K_DO07">
+        <ns3:Bounds x="2345" y="679" width="50" height="62" />
+        <ns2:BPMNLabel>
+          <ns3:Bounds x="2329" y="741" width="83" height="36" />
+        </ns2:BPMNLabel>
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_DOR_K_DO11" bpmnElement="DOR_K_DO11">
+        <ns3:Bounds x="1665" y="909" width="50" height="62" />
+        <ns2:BPMNLabel>
+          <ns3:Bounds x="1653" y="971" width="74" height="36" />
+        </ns2:BPMNLabel>
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_DOR_K_DO05" bpmnElement="DOR_K_DO05">
+        <ns3:Bounds x="1295" y="909" width="50" height="62" />
+        <ns2:BPMNLabel>
+          <ns3:Bounds x="1288" y="971" width="65" height="24" />
+        </ns2:BPMNLabel>
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_DOR_K_DO06" bpmnElement="DOR_K_DO06">
+        <ns3:Bounds x="1945" y="589" width="50" height="62" />
+        <ns2:BPMNLabel>
+          <ns3:Bounds x="1943" y="651" width="55" height="36" />
+        </ns2:BPMNLabel>
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_DOR_K_DO10" bpmnElement="DOR_K_DO10">
+        <ns3:Bounds x="1526" y="589" width="50" height="62" />
+        <ns2:BPMNLabel>
+          <ns3:Bounds x="1528" y="651" width="47" height="48" />
+        </ns2:BPMNLabel>
+      </ns2:BPMNShape>
+      <ns2:BPMNEdge id="Edge_sf_K_receive_control" bpmnElement="sf_K_receive_control">
+        <ns4:waypoint x="1400" y="755" />
+        <ns4:waypoint x="1465" y="755" />
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_sf_K_control_gateway" bpmnElement="sf_K_control_gateway">
+        <ns4:waypoint x="1635" y="755" />
+        <ns4:waypoint x="1678.4" y="755" />
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_sf_K_Yes" bpmnElement="sf_K_Yes">
+        <ns4:waypoint x="1808" y="755" />
+        <ns4:waypoint x="1925" y="755" />
+        <ns2:BPMNLabel>
+          <ns3:Bounds x="1877" y="730" width="30" height="14" />
+        </ns2:BPMNLabel>
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_sf_K_WaitFix" bpmnElement="sf_K_WaitFix">
+        <ns4:waypoint x="2095" y="755" />
+        <ns4:waypoint x="2160" y="755" />
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_sf_K_Resubmit" bpmnElement="sf_K_Resubmit">
+        <ns4:waypoint x="2240" y="714" />
+        <ns4:waypoint x="2240" y="688" />
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_sf_K_No" bpmnElement="sf_K_No">
+        <ns4:waypoint x="1808" y="755" />
+        <ns4:waypoint x="1870" y="755" />
+        <ns4:waypoint x="1870" y="810" />
+        <ns4:waypoint x="2011" y="810" />
+        <ns4:waypoint x="2011" y="834" />
+        <ns2:BPMNLabel>
+          <ns3:Bounds x="1877" y="787" width="30" height="17" />
+        </ns2:BPMNLabel>
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_sf_K_SendApproval" bpmnElement="sf_K_SendApproval">
+        <ns4:waypoint x="2092.5" y="875" />
+        <ns4:waypoint x="2152.5" y="875" />
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_sf_K_End" bpmnElement="sf_K_End">
+        <ns4:waypoint x="2327.5" y="875" />
+        <ns4:waypoint x="2452" y="875" />
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_sf_K_start_receive" bpmnElement="sf_K_start_receive">
+        <ns4:waypoint x="1154" y="755" />
+        <ns4:waypoint x="1240" y="755" />
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_sf_K_IO_yes" bpmnElement="sf_K_IO_yes">
+        <ns4:waypoint x="1706" y="783" />
+        <ns4:waypoint x="1706" y="810" />
+        <ns4:waypoint x="1409" y="810" />
+        <ns4:waypoint x="1409" y="875" />
+        <ns4:waypoint x="1463" y="875" />
+        <ns2:BPMNLabel>
+          <ns3:Bounds x="1418" y="832" width="14" height="12" />
+        </ns2:BPMNLabel>
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_sf_K_IO_no" bpmnElement="sf_K_IO_no">
+        <ns4:waypoint x="1734.4" y="755" />
+        <ns4:waypoint x="1752" y="755" />
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_sf_K_IO_to_def" bpmnElement="sf_K_IO_to_def">
+        <ns4:waypoint x="1638" y="875" />
+        <ns4:waypoint x="1780" y="875" />
+        <ns4:waypoint x="1780" y="783" />
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_sf_K_Recontrol_Defects" bpmnElement="sf_K_Recontrol_Defects">
+        <ns4:waypoint x="2325" y="645" />
+        <ns4:waypoint x="2370" y="645" />
+        <ns4:waypoint x="2370" y="580" />
+        <ns4:waypoint x="1780" y="580" />
+        <ns4:waypoint x="1780" y="727" />
+      </ns2:BPMNEdge>
+      <ns2:BPMNShape id="Shape_Participant_IO" bpmnElement="Participant_IO">
+        <ns3:Bounds x="27" y="1020" width="2836" height="430" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_task_IO_Receive" bpmnElement="task_IO_Receive">
+        <ns3:Bounds x="1240" y="1144" width="160" height="82" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_start_IO" bpmnElement="start_IO">
+        <ns3:Bounds x="1118" y="1167" width="36" height="36" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_sp_IncomingControl_IO" bpmnElement="sp_IncomingControl_IO" isExpanded="false">
+        <ns3:Bounds x="1465" y="1142" width="170" height="86" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_task_IO_SendComments" bpmnElement="task_IO_SendComments">
+        <ns3:Bounds x="1690" y="1142" width="180" height="86" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_end_IO" bpmnElement="end_IO">
+        <ns3:Bounds x="1992" y="1167" width="36" height="36" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_DOR_IO_DO05" bpmnElement="DOR_IO_DO05">
+        <ns3:Bounds x="1295" y="1299" width="50" height="62" />
+        <ns2:BPMNLabel>
+          <ns3:Bounds x="1288" y="1361" width="65" height="24" />
+        </ns2:BPMNLabel>
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_DOR_IO_DO10" bpmnElement="DOR_IO_DO10">
+        <ns3:Bounds x="1525" y="1299" width="50" height="62" />
+        <ns2:BPMNLabel>
+          <ns3:Bounds x="1527" y="1361" width="47" height="48" />
+        </ns2:BPMNLabel>
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_DOR_IO_DO11" bpmnElement="DOR_IO_DO11">
+        <ns3:Bounds x="1755" y="1299" width="50" height="62" />
+        <ns2:BPMNLabel>
+          <ns3:Bounds x="1743" y="1361" width="74" height="36" />
+        </ns2:BPMNLabel>
+      </ns2:BPMNShape>
+      <ns2:BPMNEdge id="Edge_sf_IO_receive_control" bpmnElement="sf_IO_receive_control">
+        <ns4:waypoint x="1400" y="1185" />
+        <ns4:waypoint x="1465" y="1185" />
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_sf_IO_control_send" bpmnElement="sf_IO_control_send">
+        <ns4:waypoint x="1635" y="1185" />
+        <ns4:waypoint x="1690" y="1185" />
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_sf_IO_End" bpmnElement="sf_IO_End">
+        <ns4:waypoint x="1870" y="1185" />
+        <ns4:waypoint x="1992" y="1185" />
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_sf_IO_start_receive" bpmnElement="sf_IO_start_receive">
+        <ns4:waypoint x="1154" y="1185" />
+        <ns4:waypoint x="1240" y="1185" />
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_mf_01" bpmnElement="mf_01">
+        <ns4:waypoint x="1400" y="350" />
+        <ns4:waypoint x="1430" y="350" />
+        <ns4:waypoint x="1430" y="730" />
+        <ns4:waypoint x="1400" y="730" />
+        <ns2:BPMNLabel>
+          <ns3:Bounds x="1437" y="348" width="65" height="24" />
+        </ns2:BPMNLabel>
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_mf_02" bpmnElement="mf_02">
+        <ns4:waypoint x="1240" y="470" />
+        <ns4:waypoint x="1210" y="470" />
+        <ns4:waypoint x="1210" y="1160" />
+        <ns4:waypoint x="1240" y="1160" />
+        <ns2:BPMNLabel>
+          <ns3:Bounds x="1117" y="473" width="86" height="24" />
+        </ns2:BPMNLabel>
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_mf_03" bpmnElement="mf_03">
+        <ns4:waypoint x="2010" y="714" />
+        <ns4:waypoint x="2010" y="690" />
+        <ns4:waypoint x="2137" y="690" />
+        <ns4:waypoint x="2137" y="390" />
+        <ns4:waypoint x="1780" y="390" />
+        <ns4:waypoint x="1780" y="366" />
+        <ns2:BPMNLabel>
+          <ns3:Bounds x="2142" y="530" width="55" height="24" />
+        </ns2:BPMNLabel>
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_mf_04" bpmnElement="mf_04">
+        <ns4:waypoint x="2240" y="834" />
+        <ns4:waypoint x="2240" y="810" />
+        <ns4:waypoint x="2592" y="810" />
+        <ns4:waypoint x="2592" y="404" />
+        <ns4:waypoint x="2470" y="404" />
+        <ns4:waypoint x="2470" y="366" />
+        <ns2:BPMNLabel>
+          <ns3:Bounds x="2475" y="408" width="82" height="24" />
+        </ns2:BPMNLabel>
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_mf_05" bpmnElement="mf_05">
+        <ns4:waypoint x="1780" y="1142" />
+        <ns4:waypoint x="1780" y="1060" />
+        <ns4:waypoint x="1550" y="1060" />
+        <ns4:waypoint x="1550" y="916" />
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_mf_06" bpmnElement="mf_06">
+        <ns4:waypoint x="1830" y="1142" />
+        <ns4:waypoint x="1830" y="486" />
+      </ns2:BPMNEdge>
+    </ns2:BPMNPlane>
+  </ns2:BPMNDiagram>
+  <ns2:BPMNDiagram id="BPMNDiagram_B2">
+    <ns2:BPMNPlane id="BPMNPlane_B2" bpmnElement="Process_B2_IncomingControl">
+      <ns2:BPMNShape id="Shape_start_B2" bpmnElement="start_B2">
+        <ns3:Bounds x="120" y="120" width="36" height="36" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_task_B2_Execute" bpmnElement="task_B2_Execute">
+        <ns3:Bounds x="230" y="98" width="180" height="80" />
+      </ns2:BPMNShape>
+      <ns2:BPMNShape id="Shape_end_B2" bpmnElement="end_B2">
+        <ns3:Bounds x="500" y="120" width="36" height="36" />
+      </ns2:BPMNShape>
+      <ns2:BPMNEdge id="Edge_sf_B2_1" bpmnElement="sf_B2_1">
+        <ns4:waypoint x="156" y="138" />
+        <ns4:waypoint x="230" y="138" />
+      </ns2:BPMNEdge>
+      <ns2:BPMNEdge id="Edge_sf_B2_2" bpmnElement="sf_B2_2">
+        <ns4:waypoint x="410" y="138" />
+        <ns4:waypoint x="500" y="138" />
+      </ns2:BPMNEdge>
+    </ns2:BPMNPlane>
+  </ns2:BPMNDiagram>
+</ns0:definitions>
